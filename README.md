@@ -17,6 +17,15 @@ C++ の小さなユーティリティライブラリ集。各ライブラリは�
 ディレクトリ構成、Makefile のターゲット、生成物の置き場所、利用側への取り込み方法は
 [ライブラリ構成ルール](docs/LIBRARY_STRUCTURE.md) にまとめている。
 
+## 取得
+
+自動テストが使う doctest を submodule で管理しているため、submodule も一緒に取得する。
+
+```bash
+git clone --recurse-submodules https://github.com/xzyozi/cPlus_util.git
+git submodule update --init   # submodule なしで clone した場合
+```
+
 ## ビルドとテスト
 
 ```bash
@@ -24,7 +33,12 @@ make -C libArgs           # generated/libArgs.a と generated/libArgsSample を�
 make -C libArgs lib       # generated/libArgs.a だけを作る
 bash libArgs/run_tests.sh # ケース表のテスト（run_tests.sh があるライブラリのみ）
 make -C libArgs clean     # generated/ を削除
+make -C tests             # 自動テスト（doctest）を全ライブラリ分作って実行する
+make -C tests libMenu     # libMenu の自動テストだけを実行する
 bash .github/ci.sh        # CI と同じ手順で全ライブラリをビルド・テストする
 ```
+
+自動テストはライブラリのディレクトリではなく `tests/` に置く。`libXxx/` を持ち出したときに
+テストが付いてこないようにするため。
 
 実行環境は Linux（g++ + GNU make + bash）。libGdb の `--gdb` テストには gdb が必要。

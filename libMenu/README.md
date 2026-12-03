@@ -35,6 +35,9 @@ make lib                    # generated/libMenu.a だけを作る
 make clean                  # generated/ を削除
 ```
 
+自動テストはリポジトリ直下の `tests/libMenu/` にある。リポジトリのルートで
+`make -C tests libMenu` を実行する（doctest の submodule が必要）。
+
 表示例:
 
 ```text

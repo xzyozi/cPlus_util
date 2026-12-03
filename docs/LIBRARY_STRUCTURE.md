@@ -4,7 +4,7 @@ document_type: "development_standard"
 document_role: "normative"
 ssot_scope: "library_layout"
 status: "draft"
-version: "1.0"
+version: "1.1"
 created_at: "2026-12-03"
 updated_at: "2026-12-03"
 author: "Kiro"
@@ -26,7 +26,10 @@ related_documents:
 - ソースコードを正本とする。ビルド済みのライブラリ（`.a`）はコミットしない。
 - 1ライブラリ = リポジトリ直下の1ディレクトリとし、ディレクトリ名は `libXxx` とする
   （`lib` + 先頭大文字の名前。例: `libArgs`、`libConf`）。
-- 生成物は `libXxx/generated/` だけに出力する。それ以外の場所に生成物を置かない。
+- 生成物は `libXxx/generated/`（自動テストは `tests/generated/`）だけに出力する。
+  それ以外の場所に生成物を置かない。
+- 自動テストはライブラリのディレクトリに置かず、リポジトリ直下の `tests/` に置く（5章）。
+  `libXxx/` を持ち出したときに、テストが付いてこないようにするため。
 - テキストファイルは UTF-8（BOM なし）・LF 改行で保存する。
 
 ## 2. ディレクトリ構成
@@ -38,7 +41,7 @@ libXxx/
 ├── libXxx/          # 必須。ライブラリ本体（公開ヘッダと実装）。利用側へ渡すのはここだけ
 │   ├── xxx.hpp
 │   └── xxx.cpp
-├── main.cpp         # 必須。サンプル兼テストドライバ
+├── main.cpp         # 必須。手で動かす確認用のサンプル（ケース表テストのドライバを兼ねてよい）
 ├── run_tests.sh     # 任意。ケース表で自動判定する場合に置く
 ├── cases/*.tsv      # run_tests.sh を置く場合は必須。ケース表
 ├── docs/            # 任意。README に収まらない手順書
@@ -56,11 +59,11 @@ libXxx/
 
 ### 3.1 ターゲット
 
-| ターゲット       | 内容                                                                       |
-| ---------------- | -------------------------------------------------------------------------- |
-| `all`（既定）    | `generated/libXxx.a` を作り、それをリンクして `generated/libXxxSample` を作る |
-| `lib`            | `generated/libXxx.a` だけを作る                                             |
-| `clean`          | `generated/` を削除する（証跡も消える）                                    |
+| ターゲット    | 内容                                                                          |
+| ------------- | ----------------------------------------------------------------------------- |
+| `all`（既定） | `generated/libXxx.a` を作り、それをリンクして `generated/libXxxSample` を作る |
+| `lib`         | `generated/libXxx.a` だけを作る                                               |
+| `clean`       | `generated/` を削除する（証跡も消える）                                       |
 
 - ヘッダのみのライブラリ（例: `libGdb`）は `.a` を作らないため、`lib` ターゲットを持たない。
   `all` はサンプルだけを作る。
@@ -69,11 +72,11 @@ libXxx/
 
 ### 3.2 出力先
 
-| 生成物       | パス                         |
-| ------------ | ---------------------------- |
-| オブジェクト | `generated/obj/`             |
-| ライブラリ   | `generated/libXxx.a`         |
-| 実行ファイル | `generated/libXxxSample`     |
+| 生成物       | パス                                                 |
+| ------------ | ---------------------------------------------------- |
+| オブジェクト | `generated/obj/`                                     |
+| ライブラリ   | `generated/libXxx.a`                                 |
+| 実行ファイル | `generated/libXxxSample`                             |
 | 証跡・結果   | `generated/evidence/`、`generated/result_<日時>.tsv` |
 
 ### 3.3 コンパイルオプション
@@ -92,19 +95,48 @@ libXxx/
 
 各ライブラリの README には、次の項目を書く。
 
-| 項目                   | 内容                                                         |
-| ---------------------- | ------------------------------------------------------------ |
-| 概要                   | 何をするライブラリか                                         |
-| 実行環境               | OS、コンパイラ、**対応する C++ 標準**、外部依存の有無         |
-| ディレクトリ構成       | 2章の構成に沿った一覧                                        |
+| 項目                   | 内容                                                           |
+| ---------------------- | -------------------------------------------------------------- |
+| 概要                   | 何をするライブラリか                                           |
+| 実行環境               | OS、コンパイラ、**対応する C++ 標準**、外部依存の有無          |
+| ディレクトリ構成       | 2章の構成に沿った一覧                                          |
 | 使い方                 | `make`、`make lib`、サンプルの実行、テストの実行、`make clean` |
-| プログラムからの使い方 | include の書き方、リンク方法、コード例                        |
-| 制約                   | 対応しないこと、スレッド安全性など                           |
+| プログラムからの使い方 | include の書き方、リンク方法、コード例                         |
+| 制約                   | 対応しないこと、スレッド安全性など                             |
 
-## 5. テスト（run_tests.sh）
+## 5. テスト
 
 CI（`.github/ci.sh`）は、直下の `Makefile` を持つディレクトリを順に処理し、`make` の後に
-`run_tests.sh` があれば `bash libXxx/run_tests.sh` で実行する。`run_tests.sh` は次を守る。
+`run_tests.sh` があれば実行する。`tests/` も `Makefile` を持つため、この処理の対象になる。
+
+### 5.1 自動テスト（tests/）
+
+ライブラリの公開 API を、C++ のテストコードで検査する。テストフレームワークは doctest を使う。
+
+```text
+tests/
+├── Makefile                 # make で全テストを作って実行する。make libXxx で1ライブラリだけ
+├── doctest_main.cpp         # doctest の main（全テスト共通）
+├── third_party/doctest/     # doctest（git submodule。版はタグのコミットに固定する）
+├── libXxx/*_test.cpp        # ライブラリごとのテスト
+└── generated/               # obj・テストの実行ファイル。Git の管理外
+```
+
+- テストは `make -C ../libXxx lib` で作った `libXxx.a` をリンクして作る。ライブラリの
+  ソースを直接コンパイルしない。
+- `-std=` は、テスト対象のライブラリの対応標準に合わせる。
+- doctest は `-isystem` で読み込み、doctest 自身の警告を出さない。
+- ライブラリを追加するときは、`tests/Makefile` の libMenu のブロックを複製して名前を置き換え、
+  `test` ターゲットの依存に追加する。
+- 既存の動作を固定するテストを先に書いてから、不具合を直す。既知の不具合は、期待する動作で
+  書いたテストに `doctest::should_fail()` を付け、Issue 番号をコメントに書く。不具合を直すと
+  そのテストが失敗として報告されるので、そのときに `should_fail()` を外す。
+- 実行ファイルは doctest のオプションを受け付ける（例: `-tc='*Navigator*'` でテストケースを絞り込む）。
+
+### 5.2 ケース表テスト（run_tests.sh）
+
+サンプル（`main.cpp`）を1ケースずつ別プロセスで実行し、出力と証跡を残すテスト。
+libArgs と libGdb が使っている。`run_tests.sh` は次を守る。
 
 - どのディレクトリから呼ばれても動くよう、最初にスクリプト自身のディレクトリへ移動する。
 - ケース表は `cases/*.tsv`（タブ区切り・UTF-8・LF。`#` で始まる行はコメント）とする。
@@ -112,12 +144,13 @@ CI（`.github/ci.sh`）は、直下の `Makefile` を持つディレクトリを
 - 終了コードは 0=全件 良、1=否あり、2=準備不備 とする。
 - gdb を使う場合は `--gdb` オプションで切り替える（CI は gdb があれば `--gdb` を付けて呼ぶ）。
 
-`run_tests.sh` がないライブラリは、CI ではビルドが通るかだけを確認する。
-
 ## 6. Git 管理
 
-- `generated/` はルートの `.gitignore`（`/lib*/generated/`）で除外する。ライブラリごとの
-  `.gitignore` は作らない。
+- `generated/` はルートの `.gitignore`（`/lib*/generated/`、`/tests/generated/`）で除外する。
+  ライブラリごとの `.gitignore` は作らない。
+- doctest は submodule のため、clone するときは `git clone --recurse-submodules` を使う。
+  submodule なしで clone した場合は、`git submodule update --init` で取得する。
+  取得していない状態で `make -C tests` を実行すると、この手順を表示して止まる。
 - `generated/` に `.gitkeep` などの管理ファイルを置かない（`make clean` で消えるため）。
 - 空のディレクトリを作らない。Git は空のディレクトリを管理しないため、他の環境に存在しない。
 
@@ -142,7 +175,8 @@ CI（`.github/ci.sh`）は、直下の `Makefile` を持つディレクトリを
 - [ ] `Makefile` が `all` / `lib` / `clean` を持ち、生成物を `generated/` だけに出力する
 - [ ] ソースの include が `#include "libXxx/xxx.hpp"` の形になっている
 - [ ] README に4章の項目（特に対応する C++ 標準）を書いた
-- [ ] `run_tests.sh` を置く場合、5章の約束を守っている
+- [ ] `tests/libXxx/` に自動テストを置き、`tests/Makefile` に追加した（5.1）
+- [ ] `run_tests.sh` を置く場合、5.2 の約束を守っている
 - [ ] ルートの README のライブラリ一覧に追加した
 - [ ] `generated/` の生成物をコミット対象にしていない
 
@@ -155,3 +189,6 @@ CI（`.github/ci.sh`）は、直下の `Makefile` を持つディレクトリを
 - 名前空間の規則。現状は `args`、`cui` / `util`、`SampleTarget` があり、`libConf` の
   `ConfigManager` は名前空間を持たない。
 - リポジトリ全体で揃える C++ 標準の下限（現状は C++11 と C++17 が混在する）。
+- libArgs と libGdb のケース表テスト（`run_tests.sh`、`cases/`）を `tests/` へ移すか。
+  現状はライブラリのディレクトリにあり、`libXxx/` を持ち出すと付いてくる。
+- 自動テストがあるのは libMenu だけ。libArgs、libConf、libGdb の自動テストは未作成。
