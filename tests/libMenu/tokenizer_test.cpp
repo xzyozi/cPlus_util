@@ -1,10 +1,8 @@
 // libMenu の Tokenizer のテスト
 //
 // 現状の動作を固定するテスト（characterization test）。
-// doctest::should_fail() を付けたテストは、Issue #33
-// の既知の不具合を「期待する動作」で
-// 書いたもの。不具合を直すと「成功したので失敗」と報告されるため、そのときに
-// should_fail() を外す。
+// 既知の不具合は should_fail() を付けて記録する（構成ルール 5.1）。
+// Issue #33 の 1・2 は修正済み。
 #include <string>
 #include <vector>
 
@@ -64,22 +62,38 @@ TEST_CASE("Tokenizer: isValidString は UTF-8 の形と制御文字を検査す�
       Tokenizer::isValidString("\xe6\x97")); // 「日」(E6 97 A5) の途中まで
 }
 
-TEST_CASE("Tokenizer: isValidString は冗長な表現を不正とする" *
-          doctest::should_fail()) {
-  // Issue #33 の 2。直したら should_fail() を外す
-  CHECK_FALSE(Tokenizer::isValidString("\xc0\x80"));
+TEST_CASE(
+    "Tokenizer: isValidString は RFC 3629 の範囲外のバイト列を不正とする") {
+  // Issue #33 の 2。以前は冗長な表現・サロゲート・U+10FFFF 超を通していた
+  SUBCASE("冗長な表現") {
+    CHECK_FALSE(Tokenizer::isValidString("\xc0\x80"));
+    CHECK_FALSE(Tokenizer::isValidString("\xc1\xbf"));
+    CHECK_FALSE(Tokenizer::isValidString("\xe0\x9f\xbf"));
+    CHECK_FALSE(Tokenizer::isValidString("\xf0\x8f\xbf\xbf"));
+  }
+  SUBCASE("サロゲート（U+D800〜U+DFFF）") {
+    CHECK_FALSE(Tokenizer::isValidString("\xed\xa0\x80"));
+    CHECK_FALSE(Tokenizer::isValidString("\xed\xbf\xbf"));
+  }
+  SUBCASE("U+10FFFF を超える値") {
+    CHECK_FALSE(Tokenizer::isValidString("\xf4\x90\x80\x80"));
+    CHECK_FALSE(Tokenizer::isValidString("\xf5\x80\x80\x80"));
+  }
+  SUBCASE("後続バイトの不足・不正") {
+    CHECK_FALSE(Tokenizer::isValidString("\x80"));
+    CHECK_FALSE(Tokenizer::isValidString("\xe6\x97\x41"));
+  }
 }
 
-TEST_CASE("Tokenizer: isValidString はサロゲートの範囲を不正とする" *
-          doctest::should_fail()) {
-  // Issue #33 の 2。直したら should_fail() を外す
-  CHECK_FALSE(Tokenizer::isValidString("\xed\xa0\x80"));
-}
-
-TEST_CASE("Tokenizer: isValidString は U+10FFFF を超える値を不正とする" *
-          doctest::should_fail()) {
-  // Issue #33 の 2。直したら should_fail() を外す
-  CHECK_FALSE(Tokenizer::isValidString("\xf5\x80\x80\x80"));
+TEST_CASE("Tokenizer: isValidString は各範囲の境界の値を正しいとする") {
+  CHECK(Tokenizer::isValidString("\xc2\x80"));         // U+0080
+  CHECK(Tokenizer::isValidString("\xdf\xbf"));         // U+07FF
+  CHECK(Tokenizer::isValidString("\xe0\xa0\x80"));     // U+0800
+  CHECK(Tokenizer::isValidString("\xed\x9f\xbf"));     // U+D7FF
+  CHECK(Tokenizer::isValidString("\xee\x80\x80"));     // U+E000
+  CHECK(Tokenizer::isValidString("\xef\xbf\xbf"));     // U+FFFF
+  CHECK(Tokenizer::isValidString("\xf0\x90\x80\x80")); // U+10000
+  CHECK(Tokenizer::isValidString("\xf4\x8f\xbf\xbf")); // U+10FFFF
 }
 
 TEST_CASE("Tokenizer: filterValidTokens は不正なトークンを除く") {
@@ -138,16 +152,19 @@ TEST_CASE("Tokenizer: normalizeDoubleToString は末尾の 0 と小数点を除�
   CHECK(Tokenizer::normalizeDoubleToString(-0.0) == "0");
 }
 
-TEST_CASE("Tokenizer: normalizeDoubleToString は 0.1 を 0.1 と出力する" *
-          doctest::should_fail()) {
-  // Issue #33 の 1。現状は 0.10000000000000001。直したら should_fail() を外す
+TEST_CASE(
+    "Tokenizer: normalizeDoubleToString は元の値に戻せる最短の文字列にする") {
+  // Issue #33 の 1。以前は 0.1 が 0.10000000000000001、1e-20 が 0 になった
   CHECK(Tokenizer::normalizeDoubleToString(0.1) == "0.1");
+  CHECK(Tokenizer::normalizeDoubleToString(1e-20) == "1e-20");
+  CHECK(Tokenizer::normalizeDoubleToString(1e300) == "1e+300");
+  CHECK(Tokenizer::normalizeDoubleToString(123456.789) == "123456.789");
+  CHECK(std::stod(Tokenizer::normalizeDoubleToString(1.0 / 3.0)) == 1.0 / 3.0);
 }
 
-TEST_CASE("Tokenizer: normalizeDoubleToString は小さい値を 0 にしない" *
-          doctest::should_fail()) {
-  // Issue #33 の 1。現状は 1e-20 が "0" になる。直したら should_fail() を外す
-  // Approx は絶対誤差も許すため 0
-  // と一致してしまう。元の値に戻るかを厳密に比べる
-  CHECK(std::stod(Tokenizer::normalizeDoubleToString(1e-20)) == 1e-20);
+TEST_CASE("Tokenizer: parseToStrVector の FLOAT は最短の文字列になる") {
+  const Strings input{"0.1", "1e-20"};
+  const Strings expected{"FLOAT:0.1", "FLOAT:1e-20"};
+  CHECK(Tokenizer::parseToStrVector(input, Tokenizer::TagStyle::Prefix) ==
+        expected);
 }

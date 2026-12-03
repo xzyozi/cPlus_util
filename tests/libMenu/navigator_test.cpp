@@ -1,9 +1,8 @@
 // libMenu の Navigator / InputLog のテスト
 //
 // 現状の動作を固定するテスト（characterization test）。
-// doctest::should_fail() を付けたテストは、Issue #33 の既知の不具合を「期待する動作」で
-// 書いたもの。不具合を直すと「成功したので失敗」と報告されるため、そのときに
-// should_fail() を外す。
+// 既知の不具合は should_fail() を付けて記録する（構成ルール 5.1）。
+// Issue #33 の 3・4 は修正済み。
 #include <chrono>
 #include <sstream>
 #include <stdexcept>
@@ -90,23 +89,9 @@ TEST_CASE("Navigator: サブメニューへ移り、0 で戻る") {
     CHECK(logs[0].menu_path == "Main");
     CHECK(logs[0].choice_index == 1);
     CHECK(logs[1].choice_index == 0);
-    // 現状は戻った後のパンくずで記録する（Issue #33 の 4）
-    CHECK(logs[1].menu_path == "Main");
-    CHECK(logs[2].menu_path == "Main");
-}
-
-TEST_CASE("Navigator: 0 で戻った履歴は、入力を受けたメニューのパンくずで記録する" * doctest::should_fail()) {
-    // Issue #33 の 4。直したら should_fail() を外す
-    Menu root("Main");
-    Menu sub("Sub");
-    root.add(MenuItem::submenuItem("Go Sub", sub));
-
-    Session s("1\n0\n0\n");
-    s.nav.run(root);
-
-    const std::vector<InputLogEntry>& logs = s.nav.logs();
-    REQUIRE(logs.size() == 3u);
+    // 0 で戻った履歴は、入力を受けたメニューのパンくずで記録する（Issue #33 の 4）
     CHECK(logs[1].menu_path == "Main > Sub");
+    CHECK(logs[2].menu_path == "Main");
 }
 
 TEST_CASE("Navigator: 数値として読めない入力は不正として記録し、再表示する") {
@@ -249,8 +234,8 @@ TEST_CASE("Navigator: show_history は記録件数と各行を出力する") {
     CHECK(contains(out, "St: ok"));
 }
 
-TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 を出力しない" * doctest::should_fail()) {
-    // Issue #33 の 3。15バイトで切ると「設」の途中で切れる。直したら should_fail() を外す
+TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 を出力しない") {
+    // Issue #33 の 3。以前は15バイトで切っていたため「設」の途中で切れた
     cui::InputLog log;
     log.record(InputLogEntry{std::chrono::system_clock::now(), "aメニュー設定", "1", 1, "ok"});
 
@@ -258,4 +243,19 @@ TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 �
     log.display(out);
 
     CHECK(util::Tokenizer::isValidString(out.str()));
+}
+
+TEST_CASE("InputLog: パンくずは表示幅15桁で揃え、超える分は文字単位で切る") {
+    // 表示幅は1バイト文字を1桁、それ以外を2桁として数える
+    cui::InputLog log;
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main", "1", 1, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "設定メニュー詳細画面", "あ", 1, "ok"});
+
+    std::ostringstream out;
+    log.display(out);
+    const std::string text = out.str();
+
+    CHECK(contains(text, "menu_path: Main            | In: 1    | St: ok"));
+    // 7文字で14桁。8文字目で16桁になるので切り、残り1桁を空白で埋める
+    CHECK(contains(text, "menu_path: 設定メニュー詳  | In: あ   | St: ok"));
 }

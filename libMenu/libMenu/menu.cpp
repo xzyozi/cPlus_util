@@ -1,7 +1,47 @@
 #include "menu.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <ctime>
+#include <exception>
 #include <iomanip>
+#include <sstream>
+#include <utility>
 
 namespace cui {
+
+namespace {
+
+// UTF-8 の1文字のバイト数を先頭バイトから求める（不正なバイトは1バイトとして扱う）
+std::size_t utf8CharBytes(unsigned char c) {
+    if (c < 0x80) return 1;
+    if ((c & 0xE0) == 0xC0) return 2;
+    if ((c & 0xF0) == 0xE0) return 3;
+    if ((c & 0xF8) == 0xF0) return 4;
+    return 1;
+}
+
+// 表示幅 width 桁に合わせる。文字の途中では切らない。
+// 表示幅は近似で、1バイト文字を1桁、それ以外（日本語など）を2桁として数える。
+// truncate が true なら width を超える文字を切り捨てる。足りない分は空白で埋める。
+std::string fitColumns(const std::string& text, std::size_t width, bool truncate) {
+    std::string out;
+    std::size_t columns = 0;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const std::size_t bytes =
+            std::min(utf8CharBytes(static_cast<unsigned char>(text[i])), text.size() - i);
+        const std::size_t charWidth = (1 == bytes) ? 1 : 2;
+        if (truncate && columns + charWidth > width) break;
+        out.append(text, i, bytes);
+        columns += charWidth;
+        i += bytes;
+    }
+    if (columns < width) out.append(width - columns, ' ');
+    return out;
+}
+
+} // namespace
 
 // ===== InputLog =====
 std::string InputLog::fmt_time(std::chrono::system_clock::time_point tp) {
@@ -22,8 +62,8 @@ void InputLog::display(std::ostream& out) const {
     out << "-------------------------------------------------------------\n";
     for (const auto& entry : entries_) {
         out << fmt_time(entry.timestamp) << " | "
-            << "menu_path: " << std::left << std::setw(15) << entry.menu_path.substr(0, 15) << " | "
-            << "In: " << std::left << std::setw(4) << entry.raw_input << " | "
+            << "menu_path: " << fitColumns(entry.menu_path, 15, true) << " | "
+            << "In: " << fitColumns(entry.raw_input, 4, false) << " | "
             << "St: " << entry.status << "\n";
     }
     out << "-------------------------------------------------------------\n";
@@ -51,11 +91,11 @@ void Navigator::run(const Menu& root) {
         int n = choice;
         const Menu& cur = *stack_.back();
 
-        // 0: Back/Exit
+        // 0: Back/Exit。入力を受けたメニューのパンくずで記録してから戻る
         if (n == 0) {
+            log_.record(make_log(cur, last_raw_input_, 0, "ok"));
             if (stack_.size() == 1) { running = false; out_ << "Bye.\n"; }
             else { stack_.pop_back(); }
-            log_.record(make_log(cur, last_raw_input_, 0, "ok"));
             continue;
         }
 

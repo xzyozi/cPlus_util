@@ -6,7 +6,8 @@
 
 ## 実行環境
 
-- Linux + g++ + make（外部ライブラリには依存しない。C++17）
+- Linux + g++ 11 以降 + make（外部ライブラリには依存しない。C++17）
+  - `Tokenizer` が浮動小数点数の `std::to_chars` を使うため、g++ 11 以降が必要
 - `menu.cpp` には Windows（`_WIN32`）向けの分岐もあるが、Makefile は Linux 前提
 
 ## ディレクトリ構成
@@ -104,14 +105,16 @@ int main() {
 ### 入力履歴
 
 `Navigator::logs()` で `InputLogEntry` の一覧を取得できる。`show_history()` は表形式で出力する。
+表のパンくずの列は表示幅15桁に揃え、超える分は文字の途中で切らずに切り捨てる。表示幅は、
+1バイト文字を1桁、それ以外（日本語など）を2桁として数える近似。
 
-| 項目           | 内容                                                           |
-| -------------- | -------------------------------------------------------------- |
-| `timestamp`    | 記録した時刻                                                   |
-| `menu_path`    | 記録時点のパンくず。`0` で戻った場合は戻った後のパンくずになる |
-| `raw_input`    | 入力した行そのまま。Action の例外時は `action-exception`       |
-| `choice_index` | 選択番号。不正な入力は `Navigator::kInvalidInput`（`-999`）    |
-| `status`       | `ok` / `invalid` / `error`                                     |
+| 項目           | 内容                                                             |
+| -------------- | ---------------------------------------------------------------- |
+| `timestamp`    | 記録した時刻                                                     |
+| `menu_path`    | 入力を受けたメニューのパンくず（`0` で戻った場合も戻る前のもの） |
+| `raw_input`    | 入力した行そのまま。Action の例外時は `action-exception`         |
+| `choice_index` | 選択番号。不正な入力は `Navigator::kInvalidInput`（`-999`）      |
+| `status`       | `ok` / `invalid` / `error`                                       |
 
 ## Tokenizer
 
@@ -127,8 +130,11 @@ auto sv = Tokenizer::parseToStrVector(tokens, Tokenizer::TagStyle::Prefix);
 // sv = {"INT:10", "FLOAT:2.5", "STR:abc"}
 ```
 
-- `filterValidTokens` は、UTF-8 として不正なトークンと、タブ・改行以外の制御文字を含むトークンを除く。
+- `filterValidTokens` は、UTF-8 として不正なトークンと、タブ・改行・復帰以外の制御文字を含むトークンを除く。
+  UTF-8 の検査は RFC 3629 に従い、冗長な表現、サロゲート（U+D800〜U+DFFF）、U+10FFFF を超える値も不正とする。
 - `long long` の範囲を超える整数は `double` として扱う。
+- `parseToStrVector` の小数は、元の値に戻せる最短の文字列にする（`0.1` → `0.1`、`1e-20` → `1e-20`、
+  `3.0` → `3`）。固定小数点と指数表記のうち短い方になる。
 - 判定に使う `static std::regex` はマルチスレッドでの利用に注意が必要（`tokenizer.hpp` のコメント参照）。
 
 ## 制約

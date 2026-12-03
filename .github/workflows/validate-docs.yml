@@ -1,6 +1,6 @@
 name: Validate docs
 
-# docs/、libGdb/ 配下とルートREADME.mdのメタデータ・リンク・文字コードを検証する。
+# docs/、各ライブラリ（lib*/）配下とルートREADME.mdのメタデータ・リンク・文字コードを検証する。
 # Python はこのジョブ内でのみ使用する（派生プロジェクトの言語には影響しない）。
 # ci.yml の契約（.github/ci.sh / Makefile の ci）は派生プロジェクト側のために空けておく。
 
@@ -9,7 +9,7 @@ on:
     branches: [main, develop]
     paths:
       - "docs/**/*.md"
-      - "libGdb/**/*.md"
+      - "lib*/**/*.md"
       - "README.md"
       - ".github/scripts/validate_docs.py"
       - ".github/workflows/validate-docs.yml"
@@ -17,7 +17,7 @@ on:
     branches: [main, develop]
     paths:
       - "docs/**/*.md"
-      - "libGdb/**/*.md"
+      - "lib*/**/*.md"
       - "README.md"
       - ".github/scripts/validate_docs.py"
       - ".github/workflows/validate-docs.yml"
@@ -46,7 +46,10 @@ jobs:
       - name: Validate docs
         shell: bash
         run: |
-          targets=(README.md libGdb)
+          targets=(README.md)
+          for dir in lib*/; do
+            targets+=("${dir%/}")
+          done
           if [ -d docs ]; then
             targets+=(docs)
           fi
