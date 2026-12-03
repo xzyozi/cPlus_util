@@ -14,12 +14,12 @@
 //     p value
 // だけで済む（メンバ名の列挙が不要 = ハードコード排除）。
 //
-// 使い方（src/ 側・可変）:
+// 使い方（ドライバ・試験コード側）:
 //     std::vector<Foo> out;
 //     readSomething(key, out);
 //     gdb_probe("out_dump", out);   // ここで停止。value=out が見える
 //
-// 生成される .gdb（lib/gdb_debug.sh が出力・対象非依存）:
+// 生成される .gdb（run_tests.sh --gdb が generated/probe.gdb に出力・対象非依存）:
 //     rbreak ^gdb_probe
 //     commands
 //       silent

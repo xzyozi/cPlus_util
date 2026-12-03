@@ -4,7 +4,8 @@ GDB を使った C++ 単体検証で、エビデンス（証跡）を楽に採�
 ツール。テスト対象を実行し、GDB のネイティブ出力（`p 変数` の型付き表示）を
 そのまま証跡として残すことを狙う。現状は **sample（お手本）** として扱う。
 
-構成は `sclComBatTest` / `sclWebApiTest` と同じフラット形式に揃えている。
+構成は `sclComBatTest` / `sclWebApiTest` と同じフラット形式に揃えている
+（どちらもこのリポジトリには含まれない、業務側の既存テスト）。
 `libGdb` は、これらのテストを作るときの雛形であり、`gdb_probe.hpp` の正本を持つ。
 
 ## 実行環境
@@ -61,17 +62,28 @@ make clean                              # generated/ を削除（証跡も消え
 
 ### `--gdb` の出力例
 
+ケース `one`（S01）の例。`main.cpp` は、検索条件 `query` と検索結果 `out` を観測する。
+
 ```text
-[GDB] === probe: read_key ===
+[GDB] === probe: query ===
 (gdb) p value
-$1 = {oya_process_id = 12345, cal_result_flg = 1, cal_ym = "202407", ...}
+$1 = {
+  grp = 1,
+  code = "A01"
+}
 
 [GDB] === probe: out_dump ===
 (gdb) p value
-$2 = std::vector of length 1, capacity 1 = {{...}}
+$2 = std::vector of length 1, capacity 1 = {{
+    id = 1,
+    grp = 1,
+    code = "A01\000...",
+    name = "one\000..."
+  }}
 ```
 
-出力は `p value` の素の表示で、加工しない。
+出力は `p value` の素の表示で、加工しない。固定長 char 配列の末尾の `\000` は、例では
+`...` で省略している。表示の細部は gdb の版によって異なる。
 
 ## ケース表の書き方（`cases/sample.tsv`）
 
