@@ -1,27 +1,55 @@
-# ファイル名 : Makefile
-# 概要       : CUI メニューライブラリ ビルド設定
+# ファイル名     : Makefile
+# 概要           : libMenu（CUI メニューライブラリ）のビルド定義
+#                  構成ルールは docs/LIBRARY_STRUCTURE.md を参照
+#
+#   libMenu/
+#   ├── libMenu/menu.*, menuItem.*, tokenizer.*  … ライブラリ本体
+#   ├── main.cpp                                 … デモ
+#   └── generated/                               … obj・.a・実行ファイル（make clean で削除）
+#
+# 例:
+#   make          # generated/libMenu.a と generated/libMenuSample を作る
+#   make lib      # generated/libMenu.a だけを作る
+#   make clean    # generated/ を削除
 
-CXX      = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -Wconversion -g
-LDFLAGS  =
+CXX = g++
+AR  = ar
 
-TARGET   = menuTest
-SOURCES  = $(wildcard *.cpp) $(wildcard libMenu/*.cpp)
-OBJDIR   = obj
-OBJECTS  = $(addprefix $(OBJDIR)/, $(SOURCES:.cpp=.o))
+CXXFLAGS = -std=c++17 -Wall -Wextra -Wconversion -g -I .
 
-all: init $(TARGET)
+LIBNAME = libMenu
+GENDIR  = generated
+OBJDIR  = $(GENDIR)/obj
+LIBRARY = $(GENDIR)/$(LIBNAME).a
+TARGET  = $(GENDIR)/$(LIBNAME)Sample
 
-init:
-	@mkdir -p $(dir $(OBJECTS))
+LIB_SRCS = $(wildcard $(LIBNAME)/*.cpp)
+APP_SRCS = main.cpp
+LIB_OBJS = $(addprefix $(OBJDIR)/,$(LIB_SRCS:.cpp=.o))
+APP_OBJS = $(addprefix $(OBJDIR)/,$(APP_SRCS:.cpp=.o))
+HDRS     = $(wildcard $(LIBNAME)/*.hpp)
 
-$(TARGET): $(OBJECTS)
-	$(CXX) $(LDFLAGS) -o $@ $^
+all: $(TARGET)
 
-$(OBJDIR)/%.o: %.cpp
+lib: $(LIBRARY)
+
+$(LIBRARY): $(LIB_OBJS)
+	@mkdir -p $(dir $@)
+	@rm -f $@
+	$(AR) rcs $@ $(LIB_OBJS)
+
+$(TARGET): $(APP_OBJS) $(LIBRARY)
+	@mkdir -p $(dir $@)
+	$(CXX) -o $@ $(APP_OBJS) $(LIBRARY)
+
+$(OBJDIR)/%.o: %.cpp $(HDRS)
+	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
+# 生成物（obj・.a・実行ファイル）を削除する
 clean:
-	rm -rf $(OBJDIR) $(TARGET)
+	@rm -rf $(GENDIR)
 
-.PHONY: all init clean
+.PHONY: all lib clean
+
+##################################### EOF ######################################

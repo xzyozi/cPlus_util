@@ -1,43 +1,57 @@
 # ファイル名     : Makefile
-# 概要           : libArgs（コマンドライン引数解析ライブラリ）sample のビルド定義
+# 概要           : libArgs（コマンドライン引数解析ライブラリ）のビルド定義
+#                  構成ルールは docs/LIBRARY_STRUCTURE.md を参照
 #
 #   libArgs/
-#   ├── main.cpp                 … デモ兼テストドライバ
-#   ├── lib/args.hpp, args.cpp   … ライブラリ本体
-#   ├── run_tests.sh             … ケース表を1ケースずつ実行し 良/否 を判定
-#   ├── cases/                   … ケース表
-#   └── generated/               … 実行ファイル・証跡・結果（make clean で削除）
+#   ├── libArgs/args.hpp, args.cpp  … ライブラリ本体
+#   ├── main.cpp                    … デモ兼テストドライバ
+#   ├── run_tests.sh                … ケース表を1ケースずつ実行し 良/否 を判定
+#   ├── cases/                      … ケース表
+#   └── generated/                  … obj・.a・実行ファイル・証跡・結果（make clean で削除）
 #
 # 例:
-#   make          # generated/libArgsSample を作る
+#   make          # generated/libArgs.a と generated/libArgsSample を作る
+#   make lib      # generated/libArgs.a だけを作る
 #   make clean    # generated/ を削除（証跡も消える）
 
 CXX = g++
+AR  = ar
 
-CXXFLAGS = -std=c++17 -Wall -Wextra -Wconversion -g -I lib
+CXXFLAGS = -std=c++17 -Wall -Wextra -Wconversion -g -I .
 
-GENDIR = generated
-OBJDIR = $(GENDIR)/obj
-TARGET = $(GENDIR)/libArgsSample
+LIBNAME = libArgs
+GENDIR  = generated
+OBJDIR  = $(GENDIR)/obj
+LIBRARY = $(GENDIR)/$(LIBNAME).a
+TARGET  = $(GENDIR)/$(LIBNAME)Sample
 
-SRCS = main.cpp lib/args.cpp
-OBJS = $(addprefix $(OBJDIR)/,$(SRCS:.cpp=.o))
-HDRS = lib/args.hpp
+LIB_SRCS = $(wildcard $(LIBNAME)/*.cpp)
+APP_SRCS = main.cpp
+LIB_OBJS = $(addprefix $(OBJDIR)/,$(LIB_SRCS:.cpp=.o))
+APP_OBJS = $(addprefix $(OBJDIR)/,$(APP_SRCS:.cpp=.o))
+HDRS     = $(wildcard $(LIBNAME)/*.hpp)
 
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
-	@mkdir -p $(GENDIR)
-	$(CXX) -o $@ $(OBJS)
+lib: $(LIBRARY)
+
+$(LIBRARY): $(LIB_OBJS)
+	@mkdir -p $(dir $@)
+	@rm -f $@
+	$(AR) rcs $@ $(LIB_OBJS)
+
+$(TARGET): $(APP_OBJS) $(LIBRARY)
+	@mkdir -p $(dir $@)
+	$(CXX) -o $@ $(APP_OBJS) $(LIBRARY)
 
 $(OBJDIR)/%.o: %.cpp $(HDRS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-# 生成物（実行ファイル・証跡・結果）を削除する
+# 生成物（obj・.a・実行ファイル・証跡・結果）を削除する
 clean:
 	@rm -rf $(GENDIR)
 
-.PHONY: all clean
+.PHONY: all lib clean
 
 ##################################### EOF ######################################

@@ -14,21 +14,25 @@
 ```
 libMenu/
 ├── README.md
-├── Makefile            # ビルド。実行ファイル menuTest と obj/ を libMenu/ 直下に出力する
+├── Makefile            # ビルド。出力は generated/
 ├── main.cpp            # デモ。Search / Settings / Tools のメニューを組み立てて実行する
-└── libMenu/
-    ├── menu.hpp/.cpp       # Menu、Navigator、InputLog（namespace cui）
-    ├── menuItem.hpp/.cpp   # MenuItem（namespace cui）
-    └── tokenizer.hpp/.cpp  # Tokenizer（namespace util）。デモでは使っていない
+├── libMenu/            # ライブラリ本体（利用側へ渡すのはここだけ）
+│   ├── menu.hpp/.cpp       # Menu、Navigator、InputLog（namespace cui）
+│   ├── menuItem.hpp/.cpp   # MenuItem（namespace cui）
+│   └── tokenizer.hpp/.cpp  # Tokenizer（namespace util）。デモでは使っていない
+└── generated/          # obj・.a・実行ファイル。管理外（make clean で削除）
 ```
+
+構成のルールは [ライブラリ構成ルール](../docs/LIBRARY_STRUCTURE.md) に従う。
 
 ## 使い方
 
 ```bash
 cd libMenu
-make            # ./menuTest を作る
-./menuTest      # メニューを表示して入力を待つ（0 で戻る、ルートで 0 なら終了）
-make clean      # obj/ と menuTest を削除
+make                        # generated/libMenu.a と generated/libMenuSample を作る
+make lib                    # generated/libMenu.a だけを作る
+./generated/libMenuSample   # メニューを表示して入力を待つ（0 で戻る、ルートで 0 なら終了）
+make clean                  # generated/ を削除
 ```
 
 表示例:
@@ -57,6 +61,9 @@ make clean      # obj/ と menuTest を削除
 
 ## プログラムからの使い方
 
+利用側では `-I <libMenu のディレクトリ>` を指定して `#include "libMenu/menu.hpp"` と書き、
+`libMenu/*.cpp` を一緒にビルドするか、`make lib` で作った `generated/libMenu.a` をリンクする。
+
 ```cpp
 #include "libMenu/menu.hpp"
 using namespace cui;
@@ -82,10 +89,10 @@ int main() {
 
 `MenuItem` はファクトリ関数でだけ作れる。
 
-| 関数 | 内容 |
-|---|---|
-| `actionItem(label, fn)` | 選ぶと `fn`（`std::function<int()>`）を実行する |
-| `submenuItem(label, child)` | 選ぶと `child` のメニューへ移る |
+| 関数                                  | 内容                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| `actionItem(label, fn)`               | 選ぶと `fn`（`std::function<int()>`）を実行する                       |
+| `submenuItem(label, child)`           | 選ぶと `child` のメニューへ移る                                       |
 | `backItem(label)` / `exitItem(label)` | メニューには表示されず、番号でも選べない。戻る・終了は常に `0` で行う |
 
 `submenuItem` は子メニューをポインタで持つだけで、所有しない。子の `Menu` は、`Navigator::run`
@@ -95,13 +102,13 @@ int main() {
 
 `Navigator::logs()` で `InputLogEntry` の一覧を取得できる。`show_history()` は表形式で出力する。
 
-| 項目 | 内容 |
-|---|---|
-| `timestamp` | 記録した時刻 |
-| `menu_path` | 記録時点のパンくず。`0` で戻った場合は戻った後のパンくずになる |
-| `raw_input` | 入力した行そのまま。Action の例外時は `action-exception` |
-| `choice_index` | 選択番号。不正な入力は `Navigator::kInvalidInput`（`-999`） |
-| `status` | `ok` / `invalid` / `error` |
+| 項目           | 内容                                                           |
+| -------------- | -------------------------------------------------------------- |
+| `timestamp`    | 記録した時刻                                                   |
+| `menu_path`    | 記録時点のパンくず。`0` で戻った場合は戻った後のパンくずになる |
+| `raw_input`    | 入力した行そのまま。Action の例外時は `action-exception`       |
+| `choice_index` | 選択番号。不正な入力は `Navigator::kInvalidInput`（`-999`）    |
+| `status`       | `ok` / `invalid` / `error`                                     |
 
 ## Tokenizer
 

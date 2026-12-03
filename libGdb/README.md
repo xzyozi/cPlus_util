@@ -17,22 +17,24 @@ GDB を使った C++ 単体検証で、エビデンス（証跡）を楽に採�
 libGdb/
 ├── README.md
 ├── main.cpp              # ドライバ（ケース名を受け取り1ケース実行。IN_* / RET= / VALUE= を出力）
-├── childResultTest.hpp   # 試験対象（sample: インメモリのデータストアとモック）
-├── childResultTest.cpp
+├── sampleTarget.hpp      # 試験対象（sample: インメモリのデータストア）
+├── sampleTarget.cpp
 ├── Makefile              # ビルド。出力は generated/
 ├── run_tests.sh          # ケース表を1ケースずつ別プロセスで実行し 良/否 を判定
 ├── cases/
-│   └── childResult.tsv   # ケース表（C01〜C08）
-├── lib/
+│   └── sample.tsv        # ケース表（S01〜S05）
+├── libGdb/               # ライブラリ本体（ヘッダのみ）
 │   └── gdb_probe.hpp     # 共有資産の正本（version: 1）。各テストへコピーして使う
 ├── docs/
 │   └── TEST_CREATION_GUIDE.md
-├── generated/            # 実行ファイル・証跡・結果。管理外（make clean で削除）
-└── _old_structure/       # 旧構成（lib/ と src/ の分割）の退避。不要なら削除してよい
+└── generated/            # obj・実行ファイル・証跡・結果。管理外（make clean で削除）
 ```
 
+構成のルールは [ライブラリ構成ルール](../docs/LIBRARY_STRUCTURE.md) に従う。
+ヘッダのみのライブラリのため、`make lib`（`.a` の作成）はない。
+
 - **`gdb_probe.hpp`（正本）**: 持ってきて基本変更しないものとして扱う。変更が必要な
-  ときは、`lib/` の正本を直して `version` を上げ、各テストへコピーし直す。
+  ときは、`libGdb/` の正本を直して `version` を上げ、各テストへコピーし直す。
   各テストは `libGdb` に依存せず、コピーしたファイルだけで独立して扱う。
 - **ドライバ（`main.cpp`）**: 標準出力に `IN_*=`（入力）、`RET=`、`VALUE=` を出す。
   `run_tests.sh` はこの出力でケースの合否を判定し、証跡にも使う。
@@ -44,7 +46,7 @@ libGdb/
 ```bash
 make                                    # generated/libGdbSample を作る
 ./run_tests.sh                          # cases/*.tsv を全件実行
-./run_tests.sh --filter 'C0[1-3]'       # ID が glob に一致するケースのみ
+./run_tests.sh --filter 'S0[1-3]'       # ID が glob に一致するケースのみ
 ./run_tests.sh --gdb                    # gdb 経由で実行し、gdb_probe の入出力を証跡に保存
 make clean                              # generated/ を削除（証跡も消える）
 ```
@@ -69,21 +71,21 @@ $2 = std::vector of length 1, capacity 1 = {{...}}
 
 出力は `p value` の素の表示で、加工しない。
 
-## ケース表の書き方（`cases/childResult.tsv`）
+## ケース表の書き方（`cases/sample.tsv`）
 
 タブ区切り・UTF-8・LF。`#` で始まる行はコメント。4列。
 
-| 列          | 内容                                                              |
-| ----------- | ----------------------------------------------------------------- |
-| `id`        | ケース ID（`C01` など）                                           |
-| `case`      | `main.cpp` のケース名（`single` `multi` `none` `unmatch_pid` 他） |
-| `exp_ret`   | `NML` / `ERR`                                                     |
-| `exp_value` | ドライバの `VALUE=` の期待値（`count=<件数>`）。`-` は照合しない  |
+| 列          | 内容                                                             |
+| ----------- | ---------------------------------------------------------------- |
+| `id`        | ケース ID（`S01` など）                                          |
+| `case`      | `main.cpp` のケース名（`one` `many` `mixed` `none` `invalid`）   |
+| `exp_ret`   | `NML` / `ERR`                                                    |
+| `exp_value` | ドライバの `VALUE=` の期待値（`count=<件数>`）。`-` は照合しない |
 
 ## 観測点の仕組み（汎用マーカー `gdb_probe`）
 
 観測点は libGdb 共通の**汎用テンプレートマーカー** `gdb_probe(label, value)`
-に統一している（`lib/gdb_probe.hpp`）。見せたい変数を値として渡すだけで、
+に統一している（`libGdb/gdb_probe.hpp`）。見せたい変数を値として渡すだけで、
 型は自動推論される。対象が変わってもマーカーは書き直さない。
 
 ```cpp
@@ -118,14 +120,13 @@ run
 詳細は [テストコード作成手順](docs/TEST_CREATION_GUIDE.md) を参照。
 
 1. 新しいディレクトリ（例: `sclXxxTest/`）を `libGdb` と同じ階層に作る。
-2. `lib/gdb_probe.hpp` をコピーする。
+2. `libGdb/gdb_probe.hpp` をコピーする。
 3. `main.cpp`（ドライバ）、`Makefile`、`run_tests.sh`、`cases/*.tsv` を、この sample
    または `sclComBatTest` を雛形に用意する。実ライブラリにリンクするテストは、
    `sclComBatTest/Makefile` を雛形にする。
 
 ## 補足
 
-- 本 sample は業務ライブラリに依存せず、`USE_LIBS` による切替は廃止した。旧版にあった
-  業務ライブラリのリンク定義は、`_old_structure/lib/Makefile` に残してある。
-- `generated/` と `_old_structure/` は、版管理の対象にするか、除外するかを運用に合わせて決める。
+- 本 sample は業務ライブラリに依存せず、`USE_LIBS` による切替は廃止した。
+- `generated/` は版管理の対象外（ルートの `.gitignore` で除外）。
 - ビルド・実行（実 GDB）は Linux 実機（g++ + gdb）に依存する。
