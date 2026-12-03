@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "gdb_probe.hpp" // lib/ の正本。実テストではコピーして使う
+#include "libGdb/gdb_probe.hpp" // libGdb/ の正本。実テストではコピーして使う
 #include "sampleTarget.hpp"
 
 namespace {

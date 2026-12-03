@@ -13,25 +13,28 @@
 ```
 libConf/
 ├── README.md
-├── Makefile            # ビルド。実行ファイル confmng と obj/ を libConf/ 直下に出力する
-├── header.h            # main.cpp が読み込む共通ヘッダー
+├── Makefile            # ビルド。出力は generated/
 ├── main.cpp            # デモ。3秒ごとに live.conf の変更を確認して再読込する
 ├── config/
 │   ├── boot.conf       # 起動時に読む設定
 │   └── live.conf       # 実行中に変更する設定（更新日時で変更を検出）
-└── libConf/
-    ├── conf.hpp        # ConfigManager の宣言
-    ├── conf.cpp        # ConfigManager の実装
-    └── confData.hpp    # 設定項目の定義（X マクロ CONFIG_PARAMS）
+├── libConf/            # ライブラリ本体（利用側へ渡すのはここだけ）
+│   ├── conf.hpp        # ConfigManager の宣言
+│   ├── conf.cpp        # ConfigManager の実装
+│   └── confData.hpp    # 設定項目の定義（X マクロ CONFIG_PARAMS）
+└── generated/          # obj・.a・実行ファイル。管理外（make clean で削除）
 ```
+
+構成のルールは [ライブラリ構成ルール](../docs/LIBRARY_STRUCTURE.md) に従う。
 
 ## 使い方
 
 ```bash
 cd libConf
-make            # ./confmng を作る
-./confmng       # 起動して設定値を表示し、live.conf の変更を待つ（Ctrl+C で終了）
-make clean      # obj/ と confmng を削除
+make                        # generated/libConf.a と generated/libConfSample を作る
+make lib                    # generated/libConf.a だけを作る
+./generated/libConfSample   # 起動して設定値を表示し、live.conf の変更を待つ（Ctrl+C で終了）
+make clean                  # generated/ を削除（config/ は残る）
 ```
 
 実行中に別の端末で `config/live.conf` を書き換えると、次の確認タイミング（3秒ごと）で
@@ -47,7 +50,7 @@ make clean      # obj/ と confmng を削除
    `true` を返す。
 
 設定ファイルのパスはカレントディレクトリからの相対パス（`config/boot.conf`、`config/live.conf`）。
-実行ファイルは `libConf/` で起動する。
+実行ファイルは `libConf/` をカレントディレクトリにして起動する（`./generated/libConfSample`）。
 
 `config/` の作成や既定ファイルの書き出しに失敗した場合は、標準エラー出力にメッセージを
 表示して処理を続ける（設定値は既定値のまま）。
@@ -88,6 +91,9 @@ retry_limit=2
 ファイルにも項目を載せたい場合は、手で追記するか、ファイルを削除して作り直させる。
 
 ## プログラムからの使い方
+
+利用側では `-I <libConf のディレクトリ>` を指定して `#include "libConf/conf.hpp"` と書き、
+`libConf/conf.cpp` を一緒にビルドするか、`make lib` で作った `generated/libConf.a` をリンクする。
 
 ```cpp
 #include "libConf/conf.hpp"

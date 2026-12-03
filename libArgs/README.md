@@ -15,22 +15,24 @@ C++17 標準ライブラリだけで書いた、小さなコマンドライン�
 ```
 libArgs/
 ├── README.md
-├── .gitignore         # generated/ を除外
 ├── Makefile           # ビルド。出力は generated/
 ├── main.cpp           # デモ兼テストドライバ（IN_ARGS= / MSG= / RET= / VALUE= を出力）
-├── lib/
+├── libArgs/           # ライブラリ本体（利用側へ渡すのはここだけ）
 │   ├── args.hpp       # 公開 API
 │   └── args.cpp       # 実装
 ├── cases/
 │   └── sample.tsv     # ケース表（A01〜A14 正常系、E01〜E14 異常系）
 ├── run_tests.sh       # ケース表を1ケースずつ別プロセスで実行し 良/否 を判定
-└── generated/         # 実行ファイル・obj・証跡・結果。管理外（make clean で削除）
+└── generated/         # obj・.a・実行ファイル・証跡・結果。管理外（make clean で削除）
 ```
+
+構成のルールは [ライブラリ構成ルール](../docs/LIBRARY_STRUCTURE.md) に従う。
 
 ## 使い方
 
 ```bash
-make                                   # generated/libArgsSample を作る（obj は generated/obj/）
+make                                   # generated/libArgs.a と generated/libArgsSample を作る
+make lib                               # generated/libArgs.a だけを作る
 bash run_tests.sh                      # cases/*.tsv を全件実行
 bash run_tests.sh --filter 'E0[1-3]'   # ID が glob に一致するケースのみ
 bash run_tests.sh cases/sample.tsv     # 指定ファイルのみ
@@ -57,7 +59,10 @@ make clean                             # generated/ を削除（証跡も消え�
 
 ## API
 
-名前空間は `args`。宣言は `lib/args.hpp`。
+名前空間は `args`。宣言は `libArgs/args.hpp`。
+
+利用側では `-I <libArgs のディレクトリ>` を指定して `#include "libArgs/args.hpp"` と書き、
+`libArgs/args.cpp` を一緒にビルドするか、`make lib` で作った `generated/libArgs.a` をリンクする。
 
 | 型・関数                                                | 内容                                                                   |
 | ------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -93,7 +98,7 @@ make clean                             # generated/ を削除（証跡も消え�
 
 ```cpp
 #include <iostream>
-#include "args.hpp"
+#include "libArgs/args.hpp"
 
 int main(int argc, char **argv) {
   args::Parser parser("prog", "ジョブ管理ツール");
@@ -144,8 +149,8 @@ libConf（`libConf/libConf/conf.hpp`）の `ConfigManager::get()` は
 
 ```cpp
 #include <iostream>
-#include "args.hpp"
-#include "conf.hpp" // libConf。ビルド時は libConf/libConf/conf.cpp もリンクする
+#include "libArgs/args.hpp"
+#include "libConf/conf.hpp" // -I <libConf のディレクトリ>。ビルド時は libConf.a（または conf.cpp）もリンクする
 
 int main(int argc, char **argv) {
   args::Parser parser("tool", "設定ファイルの値を引数で上書きする");

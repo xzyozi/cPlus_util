@@ -1,14 +1,15 @@
 # ファイル名     : Makefile
 # 概要           : libGdb sample（子プロセス計算結果の読み込み）のビルド定義
+#                  構成ルールは docs/LIBRARY_STRUCTURE.md を参照
 #
-# 構成は sclComBatTest / sclWebApiTest と同じフラット形式。
 #   libGdb/
+#   ├── libGdb/gdb_probe.hpp           … 共有資産の正本（ヘッダのみ。各テストへコピーして使う）
 #   ├── main.cpp / sampleTarget.*      … sample のドライバと試験対象
 #   ├── run_tests.sh                   … ケース表を1ケースずつ実行し 良/否 を判定
 #   ├── cases/                         … ケース表
-#   ├── lib/gdb_probe.hpp              … 共有資産の正本（各テストへコピーして使う）
-#   └── generated/                     … 実行ファイル・証跡・結果（make clean で削除）
+#   └── generated/                     … obj・実行ファイル・証跡・結果（make clean で削除）
 #
+# 本ライブラリはヘッダのみのため、lib ターゲット（.a の作成）は持たない。
 # 本 sample は業務ライブラリに依存しない（標準ライブラリのみ）。
 # 実ライブラリを使うテストは sclComBatTest の Makefile を雛形にする。
 #
@@ -19,27 +20,28 @@
 CXX = g++
 
 # 観測点関数を確実に残すため -O0（-finline-functions は付けない）
-CXXFLAGS = -g3 -O0 -std=c++11 -Wall -Wextra -Wconversion -I . -I lib
+CXXFLAGS = -g3 -O0 -std=c++11 -Wall -Wextra -Wconversion -I .
 
-GENDIR = generated
-OBJDIR = $(GENDIR)/obj
-TARGET = $(GENDIR)/libGdbSample
+LIBNAME = libGdb
+GENDIR  = generated
+OBJDIR  = $(GENDIR)/obj
+TARGET  = $(GENDIR)/$(LIBNAME)Sample
 
-SRCS = main.cpp sampleTarget.cpp
-OBJS = $(addprefix $(OBJDIR)/,$(SRCS:.cpp=.o))
-HDRS = $(wildcard *.hpp) lib/gdb_probe.hpp
+APP_SRCS = main.cpp sampleTarget.cpp
+APP_OBJS = $(addprefix $(OBJDIR)/,$(APP_SRCS:.cpp=.o))
+HDRS     = $(wildcard *.hpp) $(wildcard $(LIBNAME)/*.hpp)
 
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
-	@mkdir -p $(GENDIR)
-	$(CXX) -o $@ $(OBJS)
+$(TARGET): $(APP_OBJS)
+	@mkdir -p $(dir $@)
+	$(CXX) -o $@ $(APP_OBJS)
 
 $(OBJDIR)/%.o: %.cpp $(HDRS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-# 生成物（実行ファイル・証跡・結果）を削除する
+# 生成物（obj・実行ファイル・証跡・結果）を削除する
 clean:
 	@rm -rf $(GENDIR)
 

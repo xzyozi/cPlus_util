@@ -1,8 +1,3 @@
-# libGdb の自動生成物（make / gdb_debug.sh が生成、make のたびに作り直す）
-libGdb/generated/
-# libConf のビルド生成物（make clean で削除）
-libConf/obj/
-libConf/confmng
-# libMenu のビルド生成物（make clean で削除）
-libMenu/obj/
-libMenu/menuTest
+# 各ライブラリの生成物（obj・.a・実行ファイル・証跡・結果。make clean で削除）
+# 生成物は libXxx/generated/ だけに出力する（docs/LIBRARY_STRUCTURE.md）
+/lib*/generated/
