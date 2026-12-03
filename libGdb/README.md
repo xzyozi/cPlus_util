@@ -51,6 +51,8 @@ make                                    # generated/libGdbSample を作る
 make clean                              # generated/ を削除（証跡も消える）
 ```
 
+- `run_tests.sh` はサンプル（`main.cpp`）のテスト。`gdb_probe.hpp` 自体のモジュールテストは
+  リポジトリ直下の `tests/libGdb/` にあり、ルートで `make -C tests libGdb` を実行する。
 - 判定は `良` / `否` の2種類。
 - 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行ファイルなし、`--gdb` で gdb なし 等）。
 - `generated/result_<日時>.tsv` に判定の一覧を保存する。

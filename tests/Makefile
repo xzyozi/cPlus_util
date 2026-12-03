@@ -1,15 +1,16 @@
 # ファイル名     : Makefile
-# 概要           : 各ライブラリの自動テスト（doctest）のビルドと実行
+# 概要           : 各ライブラリのモジュールテスト（doctest）のビルドと実行
 #                  構成ルールは docs/LIBRARY_STRUCTURE.md を参照
 #
 #   tests/
 #   ├── Makefile                 … このファイル
 #   ├── doctest_main.cpp         … doctest の main（全テスト共通）
 #   ├── third_party/doctest/     … doctest（git submodule。v2.5.3 に固定）
-#   ├── libMenu/*_test.cpp       … libMenu のテスト
+#   ├── libXxx/*_test.cpp        … ライブラリごとのテスト
 #   └── generated/               … obj・テストの実行ファイル（make clean で削除）
 #
 # テストはライブラリの .a（make -C ../libXxx lib で作る）をリンクして作る。
+# ヘッダのみのライブラリ（libGdb）は -I の指定だけで作る。
 # ライブラリのディレクトリにはテスト用のファイルを置かない。
 #
 # 例:
@@ -26,47 +27,62 @@ DOCTEST_DIR = third_party/doctest
 DOCTEST_HDR = $(DOCTEST_DIR)/doctest/doctest.h
 
 # doctest の警告を出さないよう -isystem で読み込む
-COMMON_FLAGS = -Wall -Wextra -Wconversion -g -isystem $(DOCTEST_DIR)
+COMMON_FLAGS = -Wall -Wextra -Wconversion -g -O0 -isystem $(DOCTEST_DIR)
 
 GENDIR = generated
 OBJDIR = $(GENDIR)/obj
 
+# テスト対象のライブラリ。追加するときは、ここと下の $(eval ...) に1行ずつ足す
+TEST_LIBS = libArgs libConf libGdb libMenu
+
 all: test
 
-test: libMenu
+test: $(TEST_LIBS)
 
 # ---------------------------------------------------------------------------
-# libMenu（C++17）
-#   ライブラリを追加するときは、このブロックを複製して名前を置き換え、
-#   test ターゲットの依存に追加する。
+# ライブラリ1件分の規則
+#   $(1): ライブラリ名（例: libMenu）
+#   $(2): -std の値（ライブラリの対応標準に合わせる。例: c++17）
+#   $(3): .a を作るか（yes: make -C ../$(1) lib で作ってリンクする / no: ヘッダのみ）
 # ---------------------------------------------------------------------------
-LIBMENU_DIR   = ../libMenu
-LIBMENU_LIB   = $(LIBMENU_DIR)/generated/libMenu.a
-LIBMENU_FLAGS = -std=c++17 $(COMMON_FLAGS) -I $(LIBMENU_DIR)
-LIBMENU_HDRS  = $(wildcard $(LIBMENU_DIR)/libMenu/*.hpp)
-LIBMENU_SRCS  = $(wildcard libMenu/*_test.cpp)
-LIBMENU_OBJS  = $(OBJDIR)/libMenu/doctest_main.o \
-                $(addprefix $(OBJDIR)/,$(LIBMENU_SRCS:.cpp=.o))
-LIBMENU_BIN   = $(GENDIR)/libMenuTest
+define LIB_TEST
+$(1)_DIR   = ../$(1)
+$(1)_FLAGS = -std=$(2) $$(COMMON_FLAGS) -I $$($(1)_DIR)
+$(1)_HDRS  = $$(wildcard $$($(1)_DIR)/$(1)/*.hpp)
+$(1)_SRCS  = $$(wildcard $(1)/*_test.cpp)
+$(1)_OBJS  = $$(OBJDIR)/$(1)/doctest_main.o $$(addprefix $$(OBJDIR)/,$$($(1)_SRCS:.cpp=.o))
+$(1)_BIN   = $$(GENDIR)/$(1)Test
 
-libMenu: $(LIBMENU_BIN)
-	./$(LIBMENU_BIN)
-
-$(LIBMENU_BIN): $(LIBMENU_OBJS) $(LIBMENU_LIB)
-	@mkdir -p $(dir $@)
-	$(CXX) -o $@ $(LIBMENU_OBJS) $(LIBMENU_LIB)
-
-$(OBJDIR)/libMenu/doctest_main.o: doctest_main.cpp $(DOCTEST_HDR)
-	@mkdir -p $(dir $@)
-	$(CXX) $(LIBMENU_FLAGS) -c $< -o $@
-
-$(OBJDIR)/libMenu/%.o: libMenu/%.cpp $(LIBMENU_HDRS) $(DOCTEST_HDR)
-	@mkdir -p $(dir $@)
-	$(CXX) $(LIBMENU_FLAGS) -c $< -o $@
+ifeq ($(3),yes)
+$(1)_LIB = $$($(1)_DIR)/generated/$(1).a
 
 # .a の更新要否はライブラリ側の Makefile が判断する
-$(LIBMENU_LIB): FORCE
-	$(MAKE) -C $(LIBMENU_DIR) lib
+$$($(1)_LIB): FORCE
+	$$(MAKE) -C $$($(1)_DIR) lib
+else
+$(1)_LIB =
+endif
+
+$(1): $$($(1)_BIN)
+	./$$($(1)_BIN)
+
+$$($(1)_BIN): $$($(1)_OBJS) $$($(1)_LIB)
+	@mkdir -p $$(dir $$@)
+	$$(CXX) -o $$@ $$($(1)_OBJS) $$($(1)_LIB)
+
+$$(OBJDIR)/$(1)/doctest_main.o: doctest_main.cpp $$(DOCTEST_HDR)
+	@mkdir -p $$(dir $$@)
+	$$(CXX) $$($(1)_FLAGS) -c $$< -o $$@
+
+$$(OBJDIR)/$(1)/%.o: $(1)/%.cpp $$($(1)_HDRS) $$(DOCTEST_HDR)
+	@mkdir -p $$(dir $$@)
+	$$(CXX) $$($(1)_FLAGS) -c $$< -o $$@
+endef
+
+$(eval $(call LIB_TEST,libArgs,c++17,yes))
+$(eval $(call LIB_TEST,libConf,c++11,yes))
+$(eval $(call LIB_TEST,libGdb,c++11,no))
+$(eval $(call LIB_TEST,libMenu,c++17,yes))
 
 # ---------------------------------------------------------------------------
 
@@ -82,6 +98,6 @@ clean:
 
 FORCE:
 
-.PHONY: all test libMenu clean FORCE
+.PHONY: all test $(TEST_LIBS) clean FORCE
 
 ##################################### EOF ######################################

@@ -37,6 +37,10 @@ make lib                    # generated/libConf.a だけを作る
 make clean                  # generated/ を削除（config/ は残る）
 ```
 
+モジュールテストはリポジトリ直下の `tests/libConf/` にある。リポジトリのルートで
+`make -C tests libConf` を実行する（doctest の submodule が必要。一時ディレクトリで動くため、
+`config/` は変更しない）。
+
 実行中に別の端末で `config/live.conf` を書き換えると、次の確認タイミング（3秒ごと）で
 `[Config] Detected change. Reloading...` と表示され、新しい値が反映される。
 
