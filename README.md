@@ -17,14 +17,34 @@ C++ の小さなユーティリティライブラリ集。各ライブラリは�
 ディレクトリ構成、Makefile のターゲット、生成物の置き場所、利用側への取り込み方法は
 [ライブラリ構成ルール](docs/LIBRARY_STRUCTURE.md) にまとめている。
 
+## 取得
+
+モジュールテストが使う doctest を submodule で管理しているため、submodule も一緒に取得する。
+
+```bash
+git clone --recurse-submodules https://github.com/xzyozi/cPlus_util.git
+git submodule update --init   # submodule なしで clone した場合
+```
+
 ## ビルドとテスト
 
 ```bash
 make -C libArgs           # generated/libArgs.a と generated/libArgsSample を作る
 make -C libArgs lib       # generated/libArgs.a だけを作る
-bash libArgs/run_tests.sh # ケース表のテスト（run_tests.sh があるライブラリのみ）
+bash libArgs/run_tests.sh # サンプルのテスト（run_tests.sh があるライブラリのみ）
 make -C libArgs clean     # generated/ を削除
+make -C tests             # モジュールテスト（doctest）を全ライブラリ分作って実行する
+make -C tests libArgs     # libArgs のモジュールテストだけを実行する
 bash .github/ci.sh        # CI と同じ手順で全ライブラリをビルド・テストする
 ```
+
+テストは2種類ある。
+
+- **モジュールテスト**（`tests/libXxx/`）: ライブラリ本体の公開 API を検査する。全ライブラリにある。
+  `libXxx/` を持ち出したときに付いてこないよう、ライブラリのディレクトリには置かない。
+- **サンプルのテスト**（`libXxx/run_tests.sh`）: サンプル（`main.cpp`）の仕様をケース表で確認し、
+  証跡を残す。libArgs と libGdb にある。
+
+詳細は [ライブラリ構成ルール](docs/LIBRARY_STRUCTURE.md) の5章を参照。
 
 実行環境は Linux（g++ + GNU make + bash）。libGdb の `--gdb` テストには gdb が必要。

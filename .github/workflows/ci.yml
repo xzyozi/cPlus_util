@@ -14,6 +14,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # tests/third_party/doctest（自動テスト用）を取得する
+          submodules: true
 
       # Projects opt in to their language-specific checks through one of these contracts.
       - name: Detect project CI contract

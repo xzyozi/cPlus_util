@@ -50,6 +50,8 @@ make clean                             # generated/ を削除（証跡も消え�
 ./generated/libArgsSample run --help
 ```
 
+- `run_tests.sh` はサンプル（`main.cpp`）のテスト。ライブラリ本体のモジュールテストは
+  リポジトリ直下の `tests/libArgs/` にあり、ルートで `make -C tests libArgs` を実行する。
 - `run_tests.sh` はスクリプト自身のディレクトリへ移動して動くので、リポジトリ
   ルートから `bash libArgs/run_tests.sh` としてもよい（CI はこの形で呼ぶ）。
 - 判定は `良` / `否` の2種類。`RET=`、`VALUE=`、終了コード（NML=0、ERR=2）を照合する。

@@ -1,3 +1,5 @@
 # 各ライブラリの生成物（obj・.a・実行ファイル・証跡・結果。make clean で削除）
 # 生成物は libXxx/generated/ だけに出力する（docs/LIBRARY_STRUCTURE.md）
 /lib*/generated/
+# 自動テストの生成物（obj・テストの実行ファイル。make -C tests clean で削除）
+/tests/generated/
