@@ -6,6 +6,7 @@
 #   ├── libGdb/gdb_probe.hpp           … 共有資産の正本（ヘッダのみ。各テストへコピーして使う）
 #   ├── main.cpp / sampleTarget.*      … sample のドライバと試験対象
 #   ├── run_tests.sh                   … ケース表を1ケースずつ実行し 良/否 を判定
+#   ├── make_summary.sh                … 証跡をケースごとの一覧（summary.html）にまとめる
 #   ├── cases/                         … ケース表
 #   └── generated/                     … obj・実行ファイル・証跡・結果（make clean で削除）
 #

@@ -22,6 +22,7 @@ libGdb/
 ├── sampleTarget.cpp
 ├── Makefile              # ビルド。出力は generated/
 ├── run_tests.sh          # ケース表を1ケースずつ別プロセスで実行し 良/否 を判定
+├── make_summary.sh       # 1回の実行分の証跡をケースごとの一覧（summary.html）にまとめる
 ├── cases/
 │   └── sample.tsv        # ケース表（S01〜S05）
 ├── libGdb/               # ライブラリ本体（ヘッダのみ）
@@ -48,7 +49,9 @@ libGdb/
 make                                    # generated/libGdbSample を作る
 ./run_tests.sh                          # cases/*.tsv を全件実行
 ./run_tests.sh --filter 'S0[1-3]'       # ID が glob に一致するケースのみ
+./run_tests.sh --filter S01,S05         # カンマ区切りで複数指定（各要素は glob）
 ./run_tests.sh --gdb                    # gdb 経由で実行し、gdb_probe の入出力を証跡に保存
+./make_summary.sh                       # 最新の実行分の一覧を作り直す（run_tests.sh が最後に自動で呼ぶ）
 make clean                              # generated/ を削除（証跡も消える）
 ```
 
@@ -61,6 +64,19 @@ make clean                              # generated/ を削除（証跡も消え
 - `generated/result_<日時>.tsv` に判定の一覧を保存する。列数が不正な行も `否` として記録する。
 - 証跡は `generated/evidence/<実行日時>/<ID>.log`。先頭付近に入力（`IN_*=`）、続いて
   `RET=`・`VALUE=` を記録する。`--gdb` 時は観測点ごとに GDB のネイティブ表示が入る。
+
+### 証跡の一覧（`summary.html`）
+
+`run_tests.sh` は最後に `make_summary.sh` を呼び、`generated/evidence/<実行日時>/summary.html` を作る。
+1ケース1行で、ID・判定・詳細・入力（`IN_*=`）・戻り値・出力値・GDB の観測点（`--gdb` 時）を並べる。
+行の順番は結果ファイルと同じ。判定はしない（`run_tests.sh` の判定をそのまま載せる）。
+
+- ブラウザで開いて表を選択し、単体試験成績書（Excel）へ貼り付ける。セル内の改行は、
+  貼り付けても同じセルの中に収まる。
+- GDB の観測点の列には、観測点ごとの `[GDB] === probe: <ラベル> ===` と `p value` の表示だけを載せる。
+  `rbreak` の `Breakpoint N at ...` の行、`(gdb) p value` の行、終了時の `[Inferior 1 ...]` の行は載せない
+  （ログ `<ID>.log` には残る）。
+- 過去の実行分は `./make_summary.sh generated/evidence/<実行日時>` で作り直せる。
 
 ### `--gdb` の出力例
 
@@ -113,6 +129,9 @@ VALUE=count=1
 | `exp_ret`   | `NML` / `ERR`                                                    |
 | `exp_value` | ドライバの `VALUE=` の期待値（`count=<件数>`）。`-` は照合しない |
 
+- 空文字は `<empty>` と書く（`case` と `exp_value` で使える）。タブ区切りの読み込みでは、
+  連続したタブが1つにまとまり空の列が消えるため、列を空にしない。
+
 ## 観測点の仕組み（汎用マーカー `gdb_probe`）
 
 観測点は libGdb 共通の**汎用テンプレートマーカー** `gdb_probe(label, value)`
@@ -155,9 +174,11 @@ run
 
 1. 新しいディレクトリ（例: `sclXxxTest/`）を `libGdb` と同じ階層に作る。
 2. `libGdb/gdb_probe.hpp` をコピーする。
-3. `main.cpp`（ドライバ）、`Makefile`、`run_tests.sh`、`cases/*.tsv` を、この sample
+3. `main.cpp`（ドライバ）、`Makefile`、`run_tests.sh`、`make_summary.sh`、`cases/*.tsv` を、この sample
    または `sclComBatTest` を雛形に用意する。実ライブラリにリンクするテストは、
-   `sclComBatTest/Makefile` を雛形にする。
+   `sclComBatTest/Makefile` を雛形にする。`make_summary.sh` はログの形式だけに依存するので、
+   そのままコピーして使える。
+4. コピーした `run_tests.sh` と `make_summary.sh` には実行権限を付ける（`chmod +x`）。
 
 ## 補足
 
