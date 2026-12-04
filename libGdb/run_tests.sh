@@ -6,11 +6,13 @@
 #   ./run_tests.sh                      # cases/*.tsv を全件実行
 #   ./run_tests.sh cases/sample.tsv     # 指定ファイルのみ
 #   ./run_tests.sh --filter 'S0[1-3]'   # ID が glob に一致するケースのみ
+#   ./run_tests.sh --filter S01,S05     # カンマ区切りで複数指定（各要素は glob）
 #   ./run_tests.sh --gdb                # gdb 経由で実行し、gdb_probe の入出力を証跡に保存する
 #
 # ケース表の形式（タブ区切り・UTF-8・LF。# で始まる行はコメント）:
 #   id  case  exp_ret  exp_value
-#   exp_value の - は「照合しない」
+#   特殊値: <empty> = 空文字（case と exp_value）/ - = 照合しない（exp_value のみ）
+#   タブ区切りの読み込みでは連続したタブが1つにまとまり空の列が消えるため、空文字は <empty> と書く。
 #
 # 判定: 良 / 否
 #   --gdb 時は、観測点（gdb_probe）で1回も止まらなかったケースも「否」にする。
@@ -18,6 +20,7 @@
 # 証跡: generated/evidence/<実行日時>/<id>.log（実行ごとに分離。過去の実行分は消さない）
 #   各ログの先頭付近に入力（IN_*=）、続いて RET= / VALUE= を記録する。
 #   --gdb 時は gdb_probe の観測点ごとに、GDB のネイティブ表示（p value）が入る。
+#   最後に make_summary.sh（同じディレクトリにあれば）で、ケースごとの一覧 summary.html を作る。
 #
 # 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行したケースが0件の場合を含む）
 # 実行環境: Linux（g++ + gdb）。事前に make 済みであること。
@@ -40,6 +43,7 @@ usage() {
   ./run_tests.sh                        cases/*.tsv を全件実行
   ./run_tests.sh cases/sample.tsv       指定ファイルのみ
   ./run_tests.sh --filter 'S0[1-3]'     ID が glob に一致するケースのみ
+  ./run_tests.sh --filter S01,S05       カンマ区切りで複数指定（各要素は glob）
   ./run_tests.sh --gdb                  gdb 経由で実行し、gdb_probe の入出力を証跡に保存する
 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行したケースが0件の場合を含む）
 USAGEEOF
@@ -106,6 +110,24 @@ fi
 PASS=0
 FAIL=0
 
+# <empty> を空文字へ変換する
+decode() {
+  if [ "$1" = "<empty>" ]; then printf ''; else printf '%s' "$1"; fi
+}
+
+# --filter の判定。カンマ区切りで複数のパターン（bash の glob）を指定できる。
+# 例: --filter S01,S05  /  --filter 'S0[1-3],X*'
+match_filter() {
+  local id="$1" pat
+  local -a pats
+  IFS=',' read -r -a pats <<< "$FILTER"
+  for pat in "${pats[@]}"; do
+    # shellcheck disable=SC2053
+    [[ "$id" == $pat ]] && return 0
+  done
+  return 1
+}
+
 # run_case <id> <exp_ret> <exp_value> <driver args...>
 run_case() {
   local id="$1" exp_ret="$2" exp_val="$3"
@@ -162,18 +184,20 @@ for cf in "${CASE_FILES[@]}"; do
     esac
     IFS=$'\t' read -r -a f <<< "$line"
     id="${f[0]}"
-    # shellcheck disable=SC2053
-    [[ "$id" == $FILTER ]] || continue
+    match_filter "$id" || continue
     if [ ${#f[@]} -ne 4 ]; then
       record_result "$id" 否 "列数不正(4列必要、実際${#f[@]}列)"
       continue
     fi
-    run_case "$id" "${f[2]}" "${f[3]}" sample "${f[1]}"
+    run_case "$id" "${f[2]}" "$(decode "${f[3]}")" sample "$(decode "${f[1]}")"
   done < "$cf"
 done
 
 echo "-----------------------------------------"
 echo "良=${PASS} 否=${FAIL}  結果: ${RESULT_FILE}  証跡: ${EVIDENCE_DIR}/"
+if [ -f "${SCRIPT_DIR}/make_summary.sh" ]; then
+  bash "${SCRIPT_DIR}/make_summary.sh" "$EVIDENCE_DIR" || echo "一覧（summary.html）を作れませんでした" >&2
+fi
 if [ $((PASS + FAIL)) -eq 0 ]; then
   echo "実行したケースがありません（--filter '${FILTER}' とケース表を確認してください）" >&2
   exit 2
