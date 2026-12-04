@@ -13,12 +13,13 @@
 #   exp_value の - は「照合しない」
 #
 # 判定: 良 / 否
+#   --gdb 時は、観測点（gdb_probe）で1回も止まらなかったケースも「否」にする。
 #
 # 証跡: generated/evidence/<実行日時>/<id>.log（実行ごとに分離。過去の実行分は消さない）
 #   各ログの先頭付近に入力（IN_*=）、続いて RET= / VALUE= を記録する。
 #   --gdb 時は gdb_probe の観測点ごとに、GDB のネイティブ表示（p value）が入る。
 #
-# 終了コード: 0=全件 良 / 1=否あり / 2=準備不備
+# 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行したケースが0件の場合を含む）
 # 実行環境: Linux（g++ + gdb）。事前に make 済みであること。
 # ============================================================
 set -u
@@ -40,7 +41,7 @@ usage() {
   ./run_tests.sh cases/sample.tsv       指定ファイルのみ
   ./run_tests.sh --filter 'S0[1-3]'     ID が glob に一致するケースのみ
   ./run_tests.sh --gdb                  gdb 経由で実行し、gdb_probe の入出力を証跡に保存する
-終了コード: 0=全件 良 / 1=否あり / 2=準備不備
+終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行したケースが0件の場合を含む）
 USAGEEOF
 }
 
@@ -128,16 +129,27 @@ run_case() {
   if [ "$exp_val" != "-" ] && [ "$value" != "$exp_val" ]; then
     ok=0; detail="${detail}出力値 期待[${exp_val}] 実際[${value}]; "
   fi
+  # rbreak が張れない・最適化で観測点が消えた等で、証跡が空のまま「良」にしない
+  if [ "$USE_GDB" = "1" ] && ! printf '%s\n' "$out" | grep -q '^\[GDB\] === probe: '; then
+    ok=0; detail="${detail}観測点(gdb_probe)で停止していない; "
+  fi
 
   if [ "$ok" = "1" ]; then
+    record_result "$id" 良 "$detail"
+  else
+    record_result "$id" 否 "$detail"
+  fi
+}
+
+# record_result <id> <良|否> <詳細>: 画面と結果ファイルの両方へ記録し、件数を数える
+record_result() {
+  if [ "$2" = "良" ]; then
     PASS=$((PASS + 1))
-    printf '%-6s 良  %s\n' "$id" "$detail"
-    printf '%s\t良\t%s\n' "$id" "$detail" >> "$RESULT_FILE"
   else
     FAIL=$((FAIL + 1))
-    printf '%-6s 否  %s\n' "$id" "$detail"
-    printf '%s\t否\t%s\n' "$id" "$detail" >> "$RESULT_FILE"
   fi
+  printf '%-6s %s  %s\n' "$1" "$2" "$3"
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$RESULT_FILE"
 }
 
 for cf in "${CASE_FILES[@]}"; do
@@ -152,13 +164,20 @@ for cf in "${CASE_FILES[@]}"; do
     id="${f[0]}"
     # shellcheck disable=SC2053
     [[ "$id" == $FILTER ]] || continue
-    [ ${#f[@]} -eq 4 ] || { echo "$id: 列数不正(4列必要)" >&2; FAIL=$((FAIL + 1)); continue; }
+    if [ ${#f[@]} -ne 4 ]; then
+      record_result "$id" 否 "列数不正(4列必要、実際${#f[@]}列)"
+      continue
+    fi
     run_case "$id" "${f[2]}" "${f[3]}" sample "${f[1]}"
   done < "$cf"
 done
 
 echo "-----------------------------------------"
 echo "良=${PASS} 否=${FAIL}  結果: ${RESULT_FILE}  証跡: ${EVIDENCE_DIR}/"
+if [ $((PASS + FAIL)) -eq 0 ]; then
+  echo "実行したケースがありません（--filter '${FILTER}' とケース表を確認してください）" >&2
+  exit 2
+fi
 if [ "$FAIL" -ne 0 ]; then
   exit 1
 fi

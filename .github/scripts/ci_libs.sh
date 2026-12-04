@@ -8,6 +8,10 @@
 #   2. run_tests.sh があれば実行し、終了コードで合否を判定する
 #      - gdb があり、run_tests.sh が --gdb に対応していれば --gdb 付きで実行する
 #
+# GitHub Actions 上（GITHUB_ACTIONS=true）では gdb を必須にする。ランナーイメージに
+# gdb が入っていないため apt で入れ、入れられなければ失敗する（--gdb の検証を黙って飛ばさない）。
+# 手元で実行する場合は、gdb が無ければ --gdb なしで実行する。
+#
 # 1 つでも失敗したら、全ライブラリを処理した後に終了コード 1 で終わる。
 # ============================================================
 set -uo pipefail
@@ -23,9 +27,22 @@ done
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && ! command -v gdb >/dev/null 2>&1; then
+  echo "Installing gdb for the --gdb tests"
+  if ! { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gdb; }; then
+    echo "::error::gdb could not be installed" >&2
+    exit 1
+  fi
+fi
+
 HAS_GDB=0
 if command -v gdb >/dev/null 2>&1; then
   HAS_GDB=1
+  # debuginfod が有効だと、gdb がデバッグ情報をネットワークから取りに行く（遅く、結果が環境に依存する）
+  unset DEBUGINFOD_URLS
+  gdb --version | head -n 1
+else
+  echo "gdb is not available; run_tests.sh runs without --gdb."
 fi
 
 passed=()

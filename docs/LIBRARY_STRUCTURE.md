@@ -4,9 +4,9 @@ document_type: "development_standard"
 document_role: "normative"
 ssot_scope: "library_layout"
 status: "draft"
-version: "1.1"
+version: "1.2"
 created_at: "2026-12-03"
-updated_at: "2026-12-03"
+updated_at: "2026-12-04"
 author: "Kiro"
 owner: "cPlus_util 管理者"
 purpose: "リポジトリ直下の各ライブラリのディレクトリ構成、ビルド、生成物、取り込み方法を統一する"
@@ -155,7 +155,9 @@ libArgs と libGdb が使っている。`run_tests.sh` は次を守る。
 - ケース表は `cases/*.tsv`（タブ区切り・UTF-8・LF。`#` で始まる行はコメント）とする。
 - 結果と証跡は `generated/` に出力する。
 - 終了コードは 0=全件 良、1=否あり、2=準備不備 とする。
-- gdb を使う場合は `--gdb` オプションで切り替える（CI は gdb があれば `--gdb` を付けて呼ぶ）。
+- gdb を使う場合は `--gdb` オプションで切り替える（CI は gdb があれば `--gdb` を付けて呼ぶ。
+  GitHub Actions では gdb を入れてから実行するので、`--gdb` まで検証される）。
+- `run_tests.sh` には実行権限を付けて登録する（`git update-index --chmod=+x`）。
 
 ## 6. Git 管理
 
