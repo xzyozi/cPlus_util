@@ -187,7 +187,7 @@ make
 
 1. `cases/*.tsv` を1行ずつ読み、ケースごとに別プロセスでドライバを起動する
 2. 出力の `RET=` と `VALUE=` を期待値と照合し、`良` / `否` を判定する
-3. `--gdb` 指定時は、`generated/probe.gdb` を生成し、`gdb_probe` の停止点で値を表示する
+3. `--gdb` 指定時は、`generated/probe.gdb` を生成し、`gdb_probe` の停止点で値を表示する。観測点で1回も止まらなかったケースは `否` にする
 4. 結果を `generated/result_<日時>.tsv`、証跡を `generated/evidence/<実行日時>/<ID>.log` に保存する
 
 `make` は `generated/` を削除しません。証跡を消す場合は `make clean` を使います。

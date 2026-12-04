@@ -54,20 +54,30 @@ make clean                              # generated/ を削除（証跡も消え
 
 - `run_tests.sh` はサンプル（`main.cpp`）のテスト。`gdb_probe.hpp` 自体のモジュールテストは
   リポジトリ直下の `tests/libGdb/` にあり、ルートで `make -C tests libGdb` を実行する。
-- 判定は `良` / `否` の2種類。
-- 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行ファイルなし、`--gdb` で gdb なし 等）。
-- `generated/result_<日時>.tsv` に判定の一覧を保存する。
+- 判定は `良` / `否` の2種類。`--gdb` 時は、観測点（`gdb_probe`）で1回も止まらなかったケースも `否` にする
+  （`rbreak` が張れない、最適化で観測点が消えた等で、証跡が空のまま `良` にしないため）。
+- 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行ファイルなし、`--gdb` で gdb なし、
+  `--filter` に一致するケースが0件 等）。
+- `generated/result_<日時>.tsv` に判定の一覧を保存する。列数が不正な行も `否` として記録する。
 - 証跡は `generated/evidence/<実行日時>/<ID>.log`。先頭付近に入力（`IN_*=`）、続いて
   `RET=`・`VALUE=` を記録する。`--gdb` 時は観測点ごとに GDB のネイティブ表示が入る。
 
 ### `--gdb` の出力例
 
-ケース `one`（S01）の例。`main.cpp` は、検索条件 `query` と検索結果 `out` を観測する。
+ケース `one`（S01）の `generated/evidence/<実行日時>/S01.log`。Rocky Linux 8（gdb 8.2、g++ 8.5）で
+採取した。`main.cpp` は、検索条件 `query` と検索結果 `out` を観測する。
 
 ```text
+Breakpoint 1 at 0x401850: file libGdb/gdb_probe.hpp, line 43.
+void gdb_probe<SampleTarget::Query>(char const*, SampleTarget::Query const&);
+Breakpoint 2 at 0x40186f: file libGdb/gdb_probe.hpp, line 43.
+void gdb_probe<std::vector<SampleTarget::Item, std::allocator<SampleTarget::Item> > >(char const*, std::vector<SampleTarget::Item, std::allocator<SampleTarget::Item> > const&);
+IN_CASE=one
+IN_QUERY=grp=1,code=A01
+
 [GDB] === probe: query ===
 (gdb) p value
-$1 = {
+$1 = (const SampleTarget::Query &) @0x7fffffffd5d0: {
   grp = 1,
   code = "A01"
 }
@@ -77,13 +87,20 @@ $1 = {
 $2 = std::vector of length 1, capacity 1 = {{
     id = 1,
     grp = 1,
-    code = "A01\000...",
-    name = "one\000..."
+    code = "A01\000\000\000\000",
+    name = "one\000\000\000\000\000\000\000\000\000\000\000\000"
   }}
+RET=NML
+VALUE=count=1
+[Inferior 1 (process 122323) exited normally]
 ```
 
-出力は `p value` の素の表示で、加工しない。固定長 char 配列の末尾の `\000` は、例では
-`...` で省略している。表示の細部は gdb の版によって異なる。
+- 先頭の `Breakpoint N at ...` と関数名の行は、`rbreak` が観測点（型ごとの実体）に
+  ブレークポイントを張ったときの表示。型ごとに2行ずつ出る。
+- `IN_*=`・`RET=`・`VALUE=` はドライバの出力で、GDB の表示と同じログに入る。
+- 出力は `p value` の素の表示で、加工しない。構造体は参照の型とアドレス付き
+  （`(const SampleTarget::Query &) @0x...`）で表示される。固定長 char 配列は末尾の `\000` まで表示される。
+- 表示の細部（アドレス、参照の表示、プロセス番号）は gdb の版と環境によって異なる。
 
 ## ケース表の書き方（`cases/sample.tsv`）
 
@@ -128,6 +145,9 @@ run
 `break gdb_probe` では張れないため、正規表現で全インスタンスに張れる
 `rbreak ^gdb_probe` を使う。`__attribute__((noinline))` と `-O0` により、
 観測点が最適化で消えないようにしている。
+
+`rbreak ^gdb_probe` は、名前が `gdb_probe` で始まる関数すべてに止まり、`label` を表示しようとする。
+テスト側で `gdb_probe` で始まる名前の関数（例: `gdb_probe_init`）を作らないこと。
 
 ## 新しいテストを作るとき
 

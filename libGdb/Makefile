@@ -1,5 +1,5 @@
 # ファイル名     : Makefile
-# 概要           : libGdb sample（子プロセス計算結果の読み込み）のビルド定義
+# 概要           : libGdb sample（インメモリのデータ検索）のビルド定義
 #                  構成ルールは docs/LIBRARY_STRUCTURE.md を参照
 #
 #   libGdb/
