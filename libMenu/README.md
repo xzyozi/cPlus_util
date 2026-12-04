@@ -6,8 +6,8 @@
 
 ## 実行環境
 
-- Linux + g++ 11 以降 + make（外部ライブラリには依存しない。C++17）
-  - `Tokenizer` が浮動小数点数の `std::to_chars` を使うため、g++ 11 以降が必要
+- Linux + g++ 8 以降 + make（外部ライブラリには依存しない。C++17）
+  - `Tokenizer` の浮動小数点数の文字列化は `snprintf` と `strtod` で行う（`std::to_chars` の浮動小数点版は使わない）
 - `menu.cpp` には Windows（`_WIN32`）向けの分岐もあるが、Makefile は Linux 前提
 
 ## ディレクトリ構成
