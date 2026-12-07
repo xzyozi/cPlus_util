@@ -168,6 +168,19 @@ run
 `rbreak ^gdb_probe` は、名前が `gdb_probe` で始まる関数すべてに止まり、`label` を表示しようとする。
 テスト側で `gdb_probe` で始まる名前の関数（例: `gdb_probe_init`）を作らないこと。
 
+### ビルドは `-O0` で行う
+
+観測点は、`-g3 -O0` でビルドしたときだけ使える。`-O2` でビルドすると、実行ファイルから `gdb_probe`
+の関数が消える（実機の gdb 8.2・g++ 8.5 で、`nm` に `gdb_probe` が出ないことを確認した）。
+このとき `rbreak ^gdb_probe` は一致する関数を見つけられず、`probe.gdb` が
+`Argument required (one or more breakpoint numbers)` のエラーで止まり、プログラムは実行されない。
+`run_tests.sh` では `RET=` が出ないため `否` になる（`良` にはならない）。
+
+### ラベルに `nullptr` を渡したとき
+
+ラベルを `nullptr` にしても、観測点は止まらずに次へ進む。GDB の表示は
+`[GDB] === probe: (null) ===` になる（実機の gdb 8.2 で確認）。
+
 ## 新しいテストを作るとき
 
 詳細は [テストコード作成手順](docs/TEST_CREATION_GUIDE.md) を参照。
