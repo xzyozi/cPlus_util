@@ -8,16 +8,24 @@
 #   ./run_tests.sh --filter 'S0[1-3]'   # ID が glob に一致するケースのみ
 #   ./run_tests.sh --filter S01,S05     # カンマ区切りで複数指定（各要素は glob）
 #   ./run_tests.sh --gdb                # gdb 経由で実行し、gdb_probe の入出力を証跡に保存する
+#   CASE_TIMEOUT=120 ./run_tests.sh     # 1ケースの時間の上限を 120 秒にする（既定 60、0 で無制限）
 #
 # ケース表の形式（タブ区切り・UTF-8・LF。# で始まる行はコメント）:
 #   id  case  exp_ret  exp_value
 #   特殊値: <empty> = 空文字（case と exp_value）/ - = 照合しない（exp_value のみ）
 #   タブ区切りの読み込みでは連続したタブが1つにまとまり空の列が消えるため、空文字は <empty> と書く。
+#   id は全ケース表を通して一意にする（重複した行は実行せず「否」にする。証跡 <id>.log が上書きされるため）。
 #
 # 判定: 良 / 否
 #   --gdb 時は、観測点（gdb_probe）で1回も止まらなかったケースも「否」にする。
+#   1ケースが CASE_TIMEOUT 秒を超えたときも「否」（時間切れ）にする。
+#
+# 実行の約束:
+#   ドライバと gdb の標準入力は /dev/null に切り離す。ドライバが標準入力を読んでも、
+#   ケース表の続きの行を取り込まないため（切り離さないと、後続のケースが黙って飛ばされる）。
 #
 # 証跡: generated/evidence/<実行日時>/<id>.log（実行ごとに分離。過去の実行分は消さない）
+#   同じ秒に2回実行したときは、2回目に _02 のような連番を付けて分ける。
 #   各ログの先頭付近に入力（IN_*=）、続いて RET= / VALUE= を記録する。
 #   --gdb 時は gdb_probe の観測点ごとに、GDB のネイティブ表示（p value）が入る。
 #   最後に make_summary.sh（同じディレクトリにあれば）で、ケースごとの一覧 summary.html を作る。
@@ -27,11 +35,24 @@
 # ============================================================
 set -u
 
+# ------------------------------------------------------------
+# 対象ごとに変える設定（新しいテストを作るときは、ここだけを直す）
+# この下の判定ロジックは直さない。
+# ------------------------------------------------------------
+BIN="./generated/libGdbSample"      # ドライバの実行ファイル
+DRIVER_ARGS=(sample)                # ドライバへ渡す引数のうち、ケース名の前に付けるもの
+                                    #   実行は: "$BIN" "${DRIVER_ARGS[@]}" <ケース名>
+GENDIR="./generated"                # 生成物（証跡・結果）の置き場所（make_summary.sh の GENDIR も合わせる）
+CASE_TIMEOUT="${CASE_TIMEOUT:-60}"  # 1ケースの時間の上限（秒）。0 で無制限。環境変数でも変えられる
+
+# ------------------------------------------------------------
+# 出力の約束（通常は変えない）
+# ------------------------------------------------------------
+CASE_COLS=4                         # ケース表の列数: id / case / exp_ret / exp_value
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-BIN="./generated/libGdbSample"
-GENDIR="./generated"
 EVIDENCE_ROOT="${GENDIR}/evidence"
 USE_GDB=0
 FILTER="*"
@@ -45,6 +66,7 @@ usage() {
   ./run_tests.sh --filter 'S0[1-3]'     ID が glob に一致するケースのみ
   ./run_tests.sh --filter S01,S05       カンマ区切りで複数指定（各要素は glob）
   ./run_tests.sh --gdb                  gdb 経由で実行し、gdb_probe の入出力を証跡に保存する
+  CASE_TIMEOUT=120 ./run_tests.sh       1ケースの時間の上限を 120 秒にする（既定 60、0 で無制限）
 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行したケースが0件の場合を含む）
 USAGEEOF
 }
@@ -71,11 +93,33 @@ if [ "$USE_GDB" = "1" ] && ! command -v gdb >/dev/null 2>&1; then
   echo "gdb が見つかりません（--gdb は gdb が必要です）" >&2
   exit 2
 fi
+case "$CASE_TIMEOUT" in
+  ''|*[!0-9]*)
+    echo "CASE_TIMEOUT は 0 以上の整数（秒）で指定してください: '${CASE_TIMEOUT}'" >&2
+    exit 2 ;;
+esac
+HAS_TIMEOUT=0
+if command -v timeout >/dev/null 2>&1; then
+  HAS_TIMEOUT=1
+elif [ "$CASE_TIMEOUT" != "0" ]; then
+  echo "timeout コマンドが無いため、1ケースの時間の上限は付けません" >&2
+fi
 
+# 実行日時のディレクトリを作る。同じ秒に2回実行したときは _02, _03 ... を付けて分ける
 STAMP="$(date +%Y%m%d_%H%M%S)"
-EVIDENCE_DIR="${EVIDENCE_ROOT}/${STAMP}"
-mkdir -p "$EVIDENCE_DIR"
-RESULT_FILE="${GENDIR}/result_${STAMP}.tsv"
+mkdir -p "$EVIDENCE_ROOT"
+RUN_ID="$STAMP"
+run_no=1
+until mkdir "${EVIDENCE_ROOT}/${RUN_ID}" 2>/dev/null; do
+  run_no=$((run_no + 1))
+  if [ "$run_no" -gt 99 ]; then
+    echo "証跡のディレクトリを作れません: ${EVIDENCE_ROOT}/${STAMP}" >&2
+    exit 2
+  fi
+  RUN_ID="$(printf '%s_%02d' "$STAMP" "$run_no")"
+done
+EVIDENCE_DIR="${EVIDENCE_ROOT}/${RUN_ID}"
+RESULT_FILE="${GENDIR}/result_${RUN_ID}.tsv"
 printf 'id\t結果\t詳細\n' > "$RESULT_FILE"
 
 # gdb 実行用スクリプト（対象非依存の汎用形。gdb_probe の value を丸ごと出力）
@@ -109,6 +153,7 @@ fi
 
 PASS=0
 FAIL=0
+declare -A SEEN_IDS=()   # 実行済みのケース ID（複数のケース表をまたいで重複を検出する）
 
 # <empty> を空文字へ変換する
 decode() {
@@ -128,32 +173,53 @@ match_filter() {
   return 1
 }
 
+# コマンドを標準入力なしで実行する。CASE_TIMEOUT 秒を超えたら止める（時間切れは 124 か 137）。
+# 標準入力を /dev/null にするのは、ケース表を読んでいるループの標準入力をコマンドが受け継いで、
+# 後続のケースの行を食べてしまうのを防ぐため。
+run_limited() {
+  if [ "$HAS_TIMEOUT" = "1" ] && [ "$CASE_TIMEOUT" != "0" ]; then
+    timeout -k 5 "$CASE_TIMEOUT" "$@" < /dev/null
+  else
+    "$@" < /dev/null
+  fi
+}
+
 # run_case <id> <exp_ret> <exp_value> <driver args...>
 run_case() {
   local id="$1" exp_ret="$2" exp_val="$3"
   shift 3
-  local out ret value detail="" ok=1
+  local out ret value rc detail="" ok=1 timed_out=0
 
   if [ "$USE_GDB" = "1" ]; then
-    gdb -q -batch -x "$GDB_SCRIPT" --args "$BIN" "$@" > "${EVIDENCE_DIR}/${id}.log" 2>&1
+    run_limited gdb -q -batch -x "$GDB_SCRIPT" --args "$BIN" "$@" > "${EVIDENCE_DIR}/${id}.log" 2>&1
+    rc=$?
     out="$(cat "${EVIDENCE_DIR}/${id}.log")"
   else
-    out="$("$BIN" "$@" 2>&1)"
+    out="$(run_limited "$BIN" "$@" 2>&1)"
+    rc=$?
     printf '%s\n' "$out" > "${EVIDENCE_DIR}/${id}.log"
+  fi
+
+  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    timed_out=1
+    ok=0; detail="${detail}時間切れ(${CASE_TIMEOUT}秒); "
   fi
 
   ret="$(printf '%s\n' "$out" | grep -m1 '^RET=' | sed 's/^RET=//')"
   value="$(printf '%s\n' "$out" | grep -m1 '^VALUE=' | sed 's/^VALUE=//')"
 
-  if [ "$ret" != "$exp_ret" ]; then
-    ok=0; detail="${detail}戻り値 期待[${exp_ret}] 実際[${ret}]; "
-  fi
-  if [ "$exp_val" != "-" ] && [ "$value" != "$exp_val" ]; then
-    ok=0; detail="${detail}出力値 期待[${exp_val}] 実際[${value}]; "
-  fi
-  # rbreak が張れない・最適化で観測点が消えた等で、証跡が空のまま「良」にしない
-  if [ "$USE_GDB" = "1" ] && ! printf '%s\n' "$out" | grep -q '^\[GDB\] === probe: '; then
-    ok=0; detail="${detail}観測点(gdb_probe)で停止していない; "
+  # 時間切れのときは、途中までの出力と期待値の食い違いを並べない（原因は時間切れ）
+  if [ "$timed_out" = "0" ]; then
+    if [ "$ret" != "$exp_ret" ]; then
+      ok=0; detail="${detail}戻り値 期待[${exp_ret}] 実際[${ret}]; "
+    fi
+    if [ "$exp_val" != "-" ] && [ "$value" != "$exp_val" ]; then
+      ok=0; detail="${detail}出力値 期待[${exp_val}] 実際[${value}]; "
+    fi
+    # rbreak が張れない・最適化で観測点が消えた等で、証跡が空のまま「良」にしない
+    if [ "$USE_GDB" = "1" ] && ! printf '%s\n' "$out" | grep -q '^\[GDB\] === probe: '; then
+      ok=0; detail="${detail}観測点(gdb_probe)で停止していない; "
+    fi
   fi
 
   if [ "$ok" = "1" ]; then
@@ -183,13 +249,23 @@ for cf in "${CASE_FILES[@]}"; do
       ""|"#"*) continue ;;
     esac
     IFS=$'\t' read -r -a f <<< "$line"
-    id="${f[0]}"
+    id="${f[0]:-}"
     match_filter "$id" || continue
-    if [ ${#f[@]} -ne 4 ]; then
-      record_result "$id" 否 "列数不正(4列必要、実際${#f[@]}列)"
+    if [ -z "$id" ]; then
+      record_result "(空)" 否 "ID なし"
       continue
     fi
-    run_case "$id" "${f[2]}" "$(decode "${f[3]}")" sample "$(decode "${f[1]}")"
+    # 同じ ID を実行すると、先のケースの証跡 <id>.log が上書きされるため、実行しない
+    if [ -n "${SEEN_IDS[$id]+x}" ]; then
+      record_result "$id" 否 "ID 重複（先のケースの証跡を残すため実行しない）"
+      continue
+    fi
+    SEEN_IDS["$id"]=1
+    if [ ${#f[@]} -ne "$CASE_COLS" ]; then
+      record_result "$id" 否 "列数不正(${CASE_COLS}列必要、実際${#f[@]}列)"
+      continue
+    fi
+    run_case "$id" "${f[2]}" "$(decode "${f[3]}")" ${DRIVER_ARGS[@]+"${DRIVER_ARGS[@]}"} "$(decode "${f[1]}")"
   done < "$cf"
 done
 
