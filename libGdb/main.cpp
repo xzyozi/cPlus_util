@@ -1,8 +1,7 @@
 /*
  * libGdb sample ドライバ
  * sampleTarget の findItems() を1ケースずつ実行し、結果を標準出力へ出す。
- * ケースは run_tests.sh
- * がケース表（cases/*.tsv）から1ケースずつ別プロセスで起動する。
+ * ケースは run_tests.sh が、ケース表（cases/*.tsv）から1ケースずつ別プロセスで起動する。
  *
  *   libGdbSample sample <case>
  *

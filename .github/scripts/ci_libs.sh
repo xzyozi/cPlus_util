@@ -6,7 +6,7 @@
 # 対象: 直下のディレクトリのうち Makefile を持つもの（このファイルの変更なしで自動追加）
 #   1. make でビルドする
 #   2. run_tests.sh があれば実行し、終了コードで合否を判定する
-#      - gdb があり、run_tests.sh が --gdb に対応していれば --gdb 付きで実行する
+#      - gdb があり、run_tests.sh が --gdb の引数処理（"--gdb)" の行）を持てば --gdb 付きで実行する
 #
 # GitHub Actions 上（GITHUB_ACTIONS=true）では gdb を必須にする。ランナーイメージに
 # gdb が入っていないため apt で入れ、入れられなければ失敗する（--gdb の検証を黙って飛ばさない）。
@@ -70,7 +70,9 @@ for dir in */; do
 
   if [ "$status" -eq 0 ] && [ -f "$lib/run_tests.sh" ]; then
     test_args=()
-    if [ "$HAS_GDB" -eq 1 ] && grep -q -- '--gdb' "$lib/run_tests.sh"; then
+    # run_tests.sh が --gdb の引数処理（"--gdb)" で始まる case の行）を持つときだけ付ける。
+    # コメントや使い方の文に "--gdb" と書いただけでは、対応とみなさない。
+    if [ "$HAS_GDB" -eq 1 ] && grep -q -E '^[[:space:]]*--gdb\)' "$lib/run_tests.sh"; then
       test_args=(--gdb)
       gdb_run+=("$lib")
     else

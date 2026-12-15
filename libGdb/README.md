@@ -51,6 +51,7 @@ make                                    # generated/libGdbSample を作る
 ./run_tests.sh --filter 'S0[1-3]'       # ID が glob に一致するケースのみ
 ./run_tests.sh --filter S01,S05         # カンマ区切りで複数指定（各要素は glob）
 ./run_tests.sh --gdb                    # gdb 経由で実行し、gdb_probe の入出力を証跡に保存
+CASE_TIMEOUT=120 ./run_tests.sh         # 1ケースの時間の上限を 120 秒にする（既定 60、0 で無制限）
 ./make_summary.sh                       # 最新の実行分の一覧を作り直す（run_tests.sh が最後に自動で呼ぶ）
 make clean                              # generated/ を削除（証跡も消える）
 ```
@@ -62,8 +63,18 @@ make clean                              # generated/ を削除（証跡も消え
 - 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行ファイルなし、`--gdb` で gdb なし、
   `--filter` に一致するケースが0件 等）。
 - `generated/result_<日時>.tsv` に判定の一覧を保存する。列数が不正な行も `否` として記録する。
+- ケース ID は、全ケース表を通して一意にする。同じ ID の行は実行せず `否`（`ID 重複`）にする
+  （証跡 `<ID>.log` が上書きされて、先のケースの証跡が失われるため）。
+- 1 ケースの実行には時間の上限がある（`CASE_TIMEOUT`、既定 60 秒、`0` で無制限）。超えたケースは `否`（`時間切れ`）にする。
+- ドライバと gdb の標準入力は `/dev/null` に切り離す。ドライバが標準入力を読んでも、ケース表の続きの行を
+  取り込んで後続のケースが飛ばされることはない。
+- 同じ秒に 2 回実行したときは、2 回目の証跡ディレクトリと結果ファイルに `_02` のような連番が付く（前の実行の結果は消えない）。
 - 証跡は `generated/evidence/<実行日時>/<ID>.log`。先頭付近に入力（`IN_*=`）、続いて
   `RET=`・`VALUE=` を記録する。`--gdb` 時は観測点ごとに GDB のネイティブ表示が入る。
+- `run_tests.sh` 自体の回帰テストは `tests/libGdb/run_tests_regression.sh`（ドライバと gdb をスタブにするので g++・gdb は不要）。
+  ルートで `make -C tests libGdb` を実行すると、`gdb_probe.hpp` のモジュールテストと一緒に動く。
+- 対象ごとに変える値（実行ファイル名、ドライバへ渡す引数、時間の上限の既定値）は、`run_tests.sh` の先頭の
+  「対象ごとに変える設定」にまとめてある。新しいテストを作るときは、そこだけを直す。
 
 ### 証跡の一覧（`summary.html`）
 

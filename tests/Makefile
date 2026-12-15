@@ -84,6 +84,11 @@ $(eval $(call LIB_TEST,libConf,c++11,yes))
 $(eval $(call LIB_TEST,libGdb,c++11,no))
 $(eval $(call LIB_TEST,libMenu,c++17,yes))
 
+# libGdb: run_tests.sh の回帰テスト（bash。ドライバと gdb をスタブにするので g++・gdb は不要）
+libGdb: libGdb_runner
+libGdb_runner:
+	bash libGdb/run_tests_regression.sh
+
 # ---------------------------------------------------------------------------
 
 # submodule を取得していない場合に、手順を表示して止める
@@ -98,6 +103,6 @@ clean:
 
 FORCE:
 
-.PHONY: all test $(TEST_LIBS) clean FORCE
+.PHONY: all test $(TEST_LIBS) libGdb_runner clean FORCE
 
 ##################################### EOF ######################################
