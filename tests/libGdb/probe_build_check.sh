@@ -100,6 +100,24 @@ for opt in O0 O2; do
 done
 
 echo "----------------------------------------"
+# 参考（成否には影響しない）: version 1 の形（volatile の位置が誤り）だと -O2 でどうなるか。
+# volatile の位置を直したことが効いているかを、同じ環境で比べるために表示する。
+echo "[参考] version 1 の形（volatile の位置が誤り）で -O2 にした場合"
+mkdir -p "${WORK}/old/libGdb"
+sed -e 's/const char \*volatile l/volatile const char *l/' \
+    -e 's/const void \*volatile v/volatile const void *v/' \
+    "${SRC}/libGdb/gdb_probe.hpp" > "${WORK}/old/libGdb/gdb_probe.hpp"
+if g++ -g3 -O2 -std=c++11 -I "${WORK}/old" -o "${WORK}/probe_old_O2" "${WORK}/probe_main.cpp" 2>/dev/null; then
+  if nm -C "${WORK}/probe_old_O2" | grep -q 'gdb_probe<'; then
+    echo "  gdb_probe の関数は残る（この g++ では、volatile の位置が誤っていても消えない）"
+  else
+    echo "  gdb_probe の関数は消える（volatile の位置を直したことが効いている）"
+  fi
+else
+  echo "  ビルドできなかったため、比べられない"
+fi
+
+echo "----------------------------------------"
 if [ "$FAILED" -ne 0 ]; then
   echo "gdb_probe のビルド確認: ${CHECKED} 件中 ${FAILED} 件が失敗"
   exit 1
