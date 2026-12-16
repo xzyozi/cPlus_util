@@ -188,8 +188,9 @@ run
   このとき `rbreak ^gdb_probe` は一致する関数を見つけられず、`probe.gdb` が
   `Argument required (one or more breakpoint numbers)` のエラーで止まり、プログラムは実行されない。
   `run_tests.sh` では `RET=` が出ないため `否` になる（`良` にはならない）。
-  原因は、`volatile` の位置の誤り（`volatile const char *l` は変数自体が `volatile` ではない）と考えられる
-  （version 2 との比較は `probe_build_check.sh` の「参考」の出力で確認する）。
+  原因は、`volatile` の位置の誤り（`volatile const char *l` は変数自体が `volatile` ではない）。
+  CI（g++ と gdb 17.1、Ubuntu）では、この誤った形だと `-O2` で `gdb_probe` の関数が消え、直した形だと残ることを
+  `probe_build_check.sh` の「参考」の出力で確認した。
 - **version 2:** `volatile` を変数自体に付けた（`const char *volatile l`）。CI（g++ と gdb 17.1、Ubuntu）では、
   `-O2` でも `gdb_probe` の関数が残り、gdb が止まって値を表示できることを `tests/libGdb/probe_build_check.sh` で確認している。
   **実機（gdb 8.2・g++ 8.5）では未確認**。実機で `-O2` を使う前に、`nm` で `gdb_probe` が出ることと、
