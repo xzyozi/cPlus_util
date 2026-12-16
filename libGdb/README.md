@@ -26,7 +26,7 @@ libGdb/
 ├── cases/
 │   └── sample.tsv        # ケース表（S01〜S05）
 ├── libGdb/               # ライブラリ本体（ヘッダのみ）
-│   └── gdb_probe.hpp     # 共有資産の正本（version: 1）。各テストへコピーして使う
+│   └── gdb_probe.hpp     # 共有資産の正本（version: 2）。各テストへコピーして使う
 ├── docs/
 │   └── TEST_CREATION_GUIDE.md
 └── generated/            # obj・実行ファイル・証跡・結果。管理外（make clean で削除）
