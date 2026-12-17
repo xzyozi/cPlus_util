@@ -26,7 +26,7 @@ libGdb/
 ├── cases/
 │   └── sample.tsv        # ケース表（S01〜S05）
 ├── libGdb/               # ライブラリ本体（ヘッダのみ）
-│   └── gdb_probe.hpp     # 共有資産の正本（version: 1）。各テストへコピーして使う
+│   └── gdb_probe.hpp     # 共有資産の正本（version: 2）。各テストへコピーして使う
 ├── docs/
 │   └── TEST_CREATION_GUIDE.md
 └── generated/            # obj・実行ファイル・証跡・結果。管理外（make clean で削除）
@@ -179,13 +179,22 @@ run
 `rbreak ^gdb_probe` は、名前が `gdb_probe` で始まる関数すべてに止まり、`label` を表示しようとする。
 テスト側で `gdb_probe` で始まる名前の関数（例: `gdb_probe_init`）を作らないこと。
 
-### ビルドは `-O0` で行う
+### ビルドは `-O0` で行う（`-O2` の扱い）
 
-観測点は、`-g3 -O0` でビルドしたときだけ使える。`-O2` でビルドすると、実行ファイルから `gdb_probe`
-の関数が消える（実機の gdb 8.2・g++ 8.5 で、`nm` に `gdb_probe` が出ないことを確認した）。
-このとき `rbreak ^gdb_probe` は一致する関数を見つけられず、`probe.gdb` が
-`Argument required (one or more breakpoint numbers)` のエラーで止まり、プログラムは実行されない。
-`run_tests.sh` では `RET=` が出ないため `否` になる（`良` にはならない）。
+観測点を確実に使うには、`-g3 -O0` でビルドする。
+
+- **`gdb_probe.hpp` の version 1:** `-O2` でビルドすると、実行ファイルから `gdb_probe`
+  の関数が消える（実機の gdb 8.2・g++ 8.5 で、`nm` に `gdb_probe` が出ないことを確認した）。
+  このとき `rbreak ^gdb_probe` は一致する関数を見つけられず、`probe.gdb` が
+  `Argument required (one or more breakpoint numbers)` のエラーで止まり、プログラムは実行されない。
+  `run_tests.sh` では `RET=` が出ないため `否` になる（`良` にはならない）。
+  原因は、`volatile` の位置の誤り（`volatile const char *l` は変数自体が `volatile` ではない）。
+  CI（g++ と gdb 17.1、Ubuntu）では、この誤った形だと `-O2` で `gdb_probe` の関数が消え、直した形だと残ることを
+  `probe_build_check.sh` の「参考」の出力で確認した。
+- **version 2:** `volatile` を変数自体に付けた（`const char *volatile l`）。CI（g++ と gdb 17.1、Ubuntu）では、
+  `-O2` でも `gdb_probe` の関数が残り、gdb が止まって値を表示できることを `tests/libGdb/probe_build_check.sh` で確認している。
+  **実機（gdb 8.2・g++ 8.5）では未確認**。実機で `-O2` を使う前に、`nm` で `gdb_probe` が出ることと、
+  `run_tests.sh --gdb` が `良` になることを確かめる。確認できるまでは、`-O0` でビルドする。
 
 ### ラベルに `nullptr` を渡したとき
 

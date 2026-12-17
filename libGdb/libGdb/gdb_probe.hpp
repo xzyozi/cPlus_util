@@ -3,7 +3,10 @@
 
 // ============================================================
 // libGdb 共通: GDB 観測点マーカー（型非依存・対象非依存）
-// version: 1
+// version: 2
+//   1: 初版
+//   2: volatile の位置を直した（"volatile const char *l" は「volatile な文字を指すポインタ」で、
+//      変数 l 自体は volatile ではなく、最適化で消えていた。変数自体を volatile にする）
 //
 // 観測対象を「値」としてこのマーカーに渡す。テンプレートなので型は
 // 自動推論され、対象が変わってもマーカーは書き直さなくてよい。
@@ -38,10 +41,12 @@
 template <typename T>
 __attribute__((noinline)) void gdb_probe(const char *label, const T &value)
 {
-    // label / value を最適化で消さないため volatile 経由で参照する。
-    // これでマーカー自身のフレームに value が確実に存在し、p value できる。
-    volatile const char *l = label;
-    volatile const void *v = static_cast<const void *>(&value);
+    // label と value のアドレスを volatile な変数へ書き込む。volatile への書き込みは副作用なので、
+    // 最適化（-O2 など）でも、この関数と呼び出しが消えず、マーカー自身のフレームに value が残る。
+    // 注意: "volatile const char *l" は「volatile な文字を指すポインタ」で、l 自体は volatile ではない。
+    // 変数自体を volatile にするには、"const char *volatile l" と書く。
+    const char *volatile l = label;
+    const void *volatile v = static_cast<const void *>(&value);
     (void)l;
     (void)v;
 }

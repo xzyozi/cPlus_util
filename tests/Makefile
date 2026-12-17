@@ -84,10 +84,13 @@ $(eval $(call LIB_TEST,libConf,c++11,yes))
 $(eval $(call LIB_TEST,libGdb,c++11,no))
 $(eval $(call LIB_TEST,libMenu,c++17,yes))
 
-# libGdb: run_tests.sh の回帰テスト（bash。ドライバと gdb をスタブにするので g++・gdb は不要）
+# libGdb: run_tests.sh の回帰テストと、gdb_probe の最適化時の確認
+#   run_tests_regression.sh … bash。ドライバと gdb をスタブにするので g++・gdb は不要
+#   probe_build_check.sh    … g++ と nm が必要（gdb があれば gdb での確認も行う）
 libGdb: libGdb_runner
 libGdb_runner:
 	bash libGdb/run_tests_regression.sh
+	bash libGdb/probe_build_check.sh
 
 # ---------------------------------------------------------------------------
 
