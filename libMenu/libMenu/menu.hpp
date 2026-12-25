@@ -5,7 +5,6 @@
 #include <vector>
 #include <chrono>
 #include <iostream>
-#include <functional>
 
 #include "menuItem.hpp"
 
@@ -63,7 +62,7 @@ private:
     void render() const;
     std::string breadcrumb() const;
     bool read_choice(int& out);
-    InputLogEntry make_log(const Menu& m, const std::string& raw, int choice, const std::string& status) const;
+    InputLogEntry make_log(const std::string& raw, int choice, const std::string& status) const;
 };
 
 } // namespace cui
