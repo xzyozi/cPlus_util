@@ -1,13 +1,12 @@
-// libMenu の Tokenizer のテスト
+// libTokenizer の Tokenizer のテスト
 //
-// 現状の動作を固定するテスト（characterization test）。
-// 既知の不具合は should_fail() を付けて記録する（構成ルール 5.1）。
-// Issue #33 の 1・2 は修正済み。
+// libMenu から分離した Tokenizer の動作テスト（Issue #33 の 5）。
+#include <sstream>
 #include <string>
 #include <vector>
 
 #include "doctest/doctest.h"
-#include "libMenu/tokenizer.hpp"
+#include "libTokenizer/tokenizer.hpp"
 
 using util::Tokenizer;
 using Strings = std::vector<std::string>;
@@ -174,4 +173,15 @@ TEST_CASE("Tokenizer: parseToStrVector の FLOAT は最短の文字列になる"
   const Strings expected{"FLOAT:0.1", "FLOAT:1e-20"};
   CHECK(Tokenizer::parseToStrVector(input, Tokenizer::TagStyle::Prefix) ==
         expected);
+}
+
+TEST_CASE("Tokenizer: printParsed は指定した出力ストリームへ出力する") {
+  const Tokenizer::ParsedVectors pv =
+      Tokenizer::parseTokens({"10", "2.5", "abc"});
+  std::ostringstream out;
+  Tokenizer::printParsed(pv, out);
+  const std::string text = out.str();
+  CHECK(text.find("[ints   ] size=1 : 10 ") != std::string::npos);
+  CHECK(text.find("[doubles] size=1 : 2.5 ") != std::string::npos);
+  CHECK(text.find("[strings] size=1 : abc ") != std::string::npos);
 }

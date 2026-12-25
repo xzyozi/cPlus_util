@@ -1,9 +1,8 @@
-// libMenu の Navigator / InputLog のテスト
+// libMenu の Navigator / InputLog / MenuItem のテスト
 //
-// 現状の動作を固定するテスト（characterization test）。
-// 既知の不具合は should_fail() を付けて記録する（構成ルール 5.1）。
-// Issue #33 の 3・4 は修正済み。
+// Issue #33 の設計決定を反映した API・仕様テスト。
 #include <chrono>
+#include <cstddef>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -11,8 +10,8 @@
 
 #include "doctest/doctest.h"
 #include "libMenu/menu.hpp"
-#include "libMenu/tokenizer.hpp"
 
+using cui::ActionContext;
 using cui::InputLogEntry;
 using cui::Menu;
 using cui::MenuItem;
@@ -33,7 +32,51 @@ bool contains(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
 }
 
-int noop() { return 0; }
+void noop(ActionContext&) {}
+
+// RFC 3629 に基づく最小の UTF-8 検査（libMenu 単体でテストするためローカルに保持）
+bool isValidUtf8(const std::string& s) {
+    std::size_t i = 0;
+    while (i < s.size()) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) {
+            ++i;
+            continue;
+        }
+        std::size_t len = 0;
+        unsigned char low = 0x80;
+        unsigned char high = 0xBF;
+        if (c >= 0xC2 && c <= 0xDF) {
+            len = 2;
+        } else if (c == 0xE0) {
+            len = 3;
+            low = 0xA0;
+        } else if ((c >= 0xE1 && c <= 0xEC) || c == 0xEE || c == 0xEF) {
+            len = 3;
+        } else if (c == 0xED) {
+            len = 3;
+            high = 0x9F;
+        } else if (c == 0xF0) {
+            len = 4;
+            low = 0x90;
+        } else if (c >= 0xF1 && c <= 0xF3) {
+            len = 4;
+        } else if (c == 0xF4) {
+            len = 4;
+            high = 0x8F;
+        } else {
+            return false;
+        }
+        if (i + len > s.size()) return false;
+        const unsigned char second = static_cast<unsigned char>(s[i + 1]);
+        if (second < low || second > high) return false;
+        for (std::size_t j = 2; j < len; ++j) {
+            if ((static_cast<unsigned char>(s[i + j]) & 0xC0) != 0x80) return false;
+        }
+        i += len;
+    }
+    return true;
+}
 
 } // namespace
 
@@ -44,18 +87,18 @@ TEST_CASE("Navigator: ルートで 0 を入力すると終了し、履歴に1件
 
     const std::vector<InputLogEntry>& logs = s.nav.logs();
     REQUIRE(logs.size() == 1u);
-    CHECK(logs[0].menu_path == "Main");
-    CHECK(logs[0].raw_input == "0");
-    CHECK(logs[0].choice_index == 0);
+    CHECK(logs[0].menuPath == "Main");
+    CHECK(logs[0].rawInput == "0");
+    CHECK(logs[0].choiceIndex == 0);
     CHECK(logs[0].status == "ok");
-    CHECK(contains(s.out.str(), "0) Exit"));
-    CHECK(contains(s.out.str(), "Bye."));
+    CHECK(contains(s.out.str(), "0) 終了"));
+    CHECK(contains(s.out.str(), "終了します。"));
 }
 
 TEST_CASE("Navigator: Action を選ぶと実行し、同じメニューに戻る") {
     int count = 0;
     Menu root("Main");
-    root.add(MenuItem::actionItem("Count", [&count] { ++count; return 0; }));
+    root.add(MenuItem::actionItem("Count", [&count](ActionContext&) { ++count; }));
 
     Session s("1\n1\n0\n");
     s.nav.run(root);
@@ -63,12 +106,38 @@ TEST_CASE("Navigator: Action を選ぶと実行し、同じメニューに戻る
     CHECK(count == 2);
     const std::vector<InputLogEntry>& logs = s.nav.logs();
     REQUIRE(logs.size() == 3u);
-    CHECK(logs[0].menu_path == "Main");
-    CHECK(logs[0].raw_input == "1");
-    CHECK(logs[0].choice_index == 1);
+    CHECK(logs[0].menuPath == "Main");
+    CHECK(logs[0].rawInput == "1");
+    CHECK(logs[0].choiceIndex == 1);
     CHECK(logs[0].status == "ok");
-    CHECK(logs[2].choice_index == 0);
+    CHECK(logs[2].choiceIndex == 0);
     CHECK(contains(s.out.str(), "1) Count"));
+}
+
+TEST_CASE("Navigator: Action はコンテキスト経由で差し替えた入出力とログフックを使える") {
+    std::string captured;
+    Menu root("Main");
+    root.add(MenuItem::actionItem("Echo", [&captured](ActionContext& ctx) {
+        std::getline(ctx.in, captured);
+        ctx.out << "echo:" << captured << "\n";
+        ctx.recordLog("sub:" + captured, "custom");
+        CHECK(ctx.menuPath == "Main");
+        CHECK(ctx.choiceIndex == 1);
+        CHECK(ctx.label == "Echo");
+    }));
+
+    Session s("1\nhello\n0\n");
+    s.nav.run(root);
+
+    CHECK(captured == "hello");
+    CHECK(contains(s.out.str(), "echo:hello"));
+    const std::vector<InputLogEntry>& logs = s.nav.logs();
+    REQUIRE(logs.size() == 3u);
+    CHECK(logs[0].rawInput == "sub:hello");
+    CHECK(logs[0].status == "custom");
+    CHECK(logs[1].rawInput == "1");
+    CHECK(logs[1].status == "ok");
+    CHECK(logs[2].choiceIndex == 0);
 }
 
 TEST_CASE("Navigator: サブメニューへ移り、0 で戻る") {
@@ -82,22 +151,22 @@ TEST_CASE("Navigator: サブメニューへ移り、0 で戻る") {
 
     const std::string out = s.out.str();
     CHECK(contains(out, "=== Main > Sub ==="));
-    CHECK(contains(out, "0) Back"));
+    CHECK(contains(out, "0) 戻る"));
 
     const std::vector<InputLogEntry>& logs = s.nav.logs();
     REQUIRE(logs.size() == 3u);
-    CHECK(logs[0].menu_path == "Main");
-    CHECK(logs[0].choice_index == 1);
-    CHECK(logs[1].choice_index == 0);
+    CHECK(logs[0].menuPath == "Main");
+    CHECK(logs[0].choiceIndex == 1);
+    CHECK(logs[1].choiceIndex == 0);
     // 0 で戻った履歴は、入力を受けたメニューのパンくずで記録する（Issue #33 の 4）
-    CHECK(logs[1].menu_path == "Main > Sub");
-    CHECK(logs[2].menu_path == "Main");
+    CHECK(logs[1].menuPath == "Main > Sub");
+    CHECK(logs[2].menuPath == "Main");
 }
 
 TEST_CASE("Navigator: 数値として読めない入力は不正として記録し、再表示する") {
     int count = 0;
     Menu root("Main");
-    root.add(MenuItem::actionItem("Count", [&count] { ++count; return 0; }));
+    root.add(MenuItem::actionItem("Count", [&count](ActionContext&) { ++count; }));
 
     Session s("abc\n0\n");
     s.nav.run(root);
@@ -105,8 +174,8 @@ TEST_CASE("Navigator: 数値として読めない入力は不正として記録�
     CHECK(count == 0);
     const std::vector<InputLogEntry>& logs = s.nav.logs();
     REQUIRE(logs.size() == 2u);
-    CHECK(logs[0].raw_input == "abc");
-    CHECK(logs[0].choice_index == Navigator::kInvalidInput);
+    CHECK(logs[0].rawInput == "abc");
+    CHECK(logs[0].choiceIndex == Navigator::kInvalidInput);
     CHECK(logs[0].status == "invalid");
     CHECK(contains(s.out.str(), "0〜1 で選択してください"));
 }
@@ -114,7 +183,7 @@ TEST_CASE("Navigator: 数値として読めない入力は不正として記録�
 TEST_CASE("Navigator: 範囲外の番号と負の番号は不正として記録する") {
     int count = 0;
     Menu root("Main");
-    root.add(MenuItem::actionItem("Count", [&count] { ++count; return 0; }));
+    root.add(MenuItem::actionItem("Count", [&count](ActionContext&) { ++count; }));
 
     Session s("2\n-1\n0\n");
     s.nav.run(root);
@@ -122,17 +191,17 @@ TEST_CASE("Navigator: 範囲外の番号と負の番号は不正として記録�
     CHECK(count == 0);
     const std::vector<InputLogEntry>& logs = s.nav.logs();
     REQUIRE(logs.size() == 3u);
-    CHECK(logs[0].raw_input == "2");
-    CHECK(logs[0].choice_index == Navigator::kInvalidInput);
+    CHECK(logs[0].rawInput == "2");
+    CHECK(logs[0].choiceIndex == Navigator::kInvalidInput);
     CHECK(logs[0].status == "invalid");
-    CHECK(logs[1].raw_input == "-1");
+    CHECK(logs[1].rawInput == "-1");
     CHECK(logs[1].status == "invalid");
 }
 
 TEST_CASE("Navigator: 行の先頭の整数を選択番号とする") {
     int count = 0;
     Menu root("Main");
-    root.add(MenuItem::actionItem("Count", [&count] { ++count; return 0; }));
+    root.add(MenuItem::actionItem("Count", [&count](ActionContext&) { ++count; }));
 
     Session s("1abc\n  1  \n0\n");
     s.nav.run(root);
@@ -140,10 +209,10 @@ TEST_CASE("Navigator: 行の先頭の整数を選択番号とする") {
     CHECK(count == 2);
     const std::vector<InputLogEntry>& logs = s.nav.logs();
     REQUIRE(logs.size() == 3u);
-    CHECK(logs[0].raw_input == "1abc");
-    CHECK(logs[0].choice_index == 1);
-    CHECK(logs[1].raw_input == "  1  ");
-    CHECK(logs[1].choice_index == 1);
+    CHECK(logs[0].rawInput == "1abc");
+    CHECK(logs[0].choiceIndex == 1);
+    CHECK(logs[1].rawInput == "  1  ");
+    CHECK(logs[1].choiceIndex == 1);
 }
 
 TEST_CASE("Navigator: 標準入力が EOF になると終了する") {
@@ -158,7 +227,7 @@ TEST_CASE("Navigator: 標準入力が EOF になると終了する") {
     SUBCASE("Action の実行後に EOF") {
         int count = 0;
         Menu root("Main");
-        root.add(MenuItem::actionItem("Count", [&count] { ++count; return 0; }));
+        root.add(MenuItem::actionItem("Count", [&count](ActionContext&) { ++count; }));
         Session s("1\n");
         s.nav.run(root);
 
@@ -168,70 +237,58 @@ TEST_CASE("Navigator: 標準入力が EOF になると終了する") {
     }
 }
 
-TEST_CASE("Navigator: Action の std::exception は捕捉して履歴に error を記録する") {
+TEST_CASE("Navigator: Action の std::exception は捕捉して error 1件のみ記録する") {
     Menu root("Main");
-    root.add(MenuItem::actionItem("Boom", []() -> int { throw std::runtime_error("boom"); }));
+    root.add(MenuItem::actionItem("Boom", [](ActionContext&) { throw std::runtime_error("boom"); }));
 
     Session s("1\n0\n");
     s.nav.run(root);
 
     CHECK(contains(s.out.str(), "[!] 例外: boom"));
     const std::vector<InputLogEntry>& logs = s.nav.logs();
-    // 1回の入力で ok と error の2件を記録する（Issue #33 の軽微）
-    REQUIRE(logs.size() == 3u);
-    CHECK(logs[0].status == "ok");
-    CHECK(logs[1].raw_input == "action-exception");
-    CHECK(logs[1].choice_index == 1);
-    CHECK(logs[1].status == "error");
-    CHECK(logs[2].choice_index == 0);
+    // 1回の入力につき1件のみ記録（Issue #33 決定）
+    REQUIRE(logs.size() == 2u);
+    CHECK(logs[0].rawInput == "1");
+    CHECK(logs[0].choiceIndex == 1);
+    CHECK(logs[0].status == "error");
+    CHECK(logs[1].choiceIndex == 0);
+    CHECK(logs[1].status == "ok");
 }
 
 TEST_CASE("Navigator: std::exception 以外の例外は捕捉しない") {
     Menu root("Main");
-    root.add(MenuItem::actionItem("Throw int", []() -> int { throw 1; }));
+    root.add(MenuItem::actionItem("Throw int", [](ActionContext&) { throw 1; }));
 
     Session s("1\n");
     CHECK_THROWS_AS(s.nav.run(root), int);
 }
 
-TEST_CASE("Navigator: backItem と exitItem は表示せず、番号にも数えない") {
-    int countA = 0;
-    int countB = 0;
-    Menu root("Main");
-    root.add(MenuItem::backItem());
-    root.add(MenuItem::actionItem("A", [&countA] { ++countA; return 0; }));
-    root.add(MenuItem::exitItem());
-    root.add(MenuItem::actionItem("B", [&countB] { ++countB; return 0; }));
+TEST_CASE("MenuItem: getter から生成時の情報を参照できる") {
+    Menu sub("Sub");
+    const MenuItem act = MenuItem::actionItem("Run", &noop);
+    CHECK(act.label() == "Run");
+    CHECK(act.kind() == cui::MenuItemKind::Action);
+    CHECK(static_cast<bool>(act.action()));
+    CHECK(act.child() == nullptr);
 
-    Session s("2\n3\n0\n");
-    s.nav.run(root);
-
-    const std::string out = s.out.str();
-    CHECK(contains(out, "1) A"));
-    CHECK(contains(out, "2) B"));
-    CHECK_FALSE(contains(out, "3)"));
-    CHECK_FALSE(contains(out, "Back"));
-    CHECK(countA == 0);
-    CHECK(countB == 1);
-
-    const std::vector<InputLogEntry>& logs = s.nav.logs();
-    REQUIRE(logs.size() == 3u);
-    CHECK(logs[1].raw_input == "3");
-    CHECK(logs[1].status == "invalid");
+    const MenuItem sm = MenuItem::submenuItem("Go", sub);
+    CHECK(sm.label() == "Go");
+    CHECK(sm.kind() == cui::MenuItemKind::Submenu);
+    CHECK(sm.child() == &sub);
 }
 
-TEST_CASE("Navigator: show_history は記録件数と各行を出力する") {
+TEST_CASE("Navigator: showHistory は記録件数と各行を日本語で出力する") {
     Menu root("Main");
     Session s("0\n");
     s.nav.run(root);
     s.out.str("");
 
-    s.nav.show_history();
+    s.nav.showHistory();
 
     const std::string out = s.out.str();
-    CHECK(contains(out, "[History] Records: 1"));
-    CHECK(contains(out, "menu_path: Main"));
-    CHECK(contains(out, "St: ok"));
+    CHECK(contains(out, "[履歴] 件数: 1"));
+    CHECK(contains(out, "経路: Main"));
+    CHECK(contains(out, "状態: ok"));
 }
 
 TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 を出力しない") {
@@ -242,7 +299,7 @@ TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 �
     std::ostringstream out;
     log.display(out);
 
-    CHECK(util::Tokenizer::isValidString(out.str()));
+    CHECK(isValidUtf8(out.str()));
 }
 
 TEST_CASE("InputLog: パンくずは表示幅15桁で揃え、超える分は文字単位で切る") {
@@ -255,9 +312,9 @@ TEST_CASE("InputLog: パンくずは表示幅15桁で揃え、超える分は文
     log.display(out);
     const std::string text = out.str();
 
-    CHECK(contains(text, "menu_path: Main            | In: 1    | St: ok"));
+    CHECK(contains(text, "経路: Main            | 入力: 1    | 状態: ok"));
     // 7文字で14桁。8文字目で16桁になるので切り、残り1桁を空白で埋める
-    CHECK(contains(text, "menu_path: 設定メニュー詳  | In: あ   | St: ok"));
+    CHECK(contains(text, "経路: 設定メニュー詳  | 入力: あ   | 状態: ok"));
 }
 
 TEST_CASE("InputLog: 不正な UTF-8 バイトが混入しても後続の ASCII 文字を消費しない") {
@@ -269,5 +326,5 @@ TEST_CASE("InputLog: 不正な UTF-8 バイトが混入しても後続の ASCII 
     const std::string text = out.str();
 
     // "\xc0" は1バイト・1桁幅扱いとなり、"abcdef" がそのまま残る（計7桁 + 埋め空白8個）
-    CHECK(contains(text, "menu_path: \xc0""abcdef         | In: 1    | St: ok"));
+    CHECK(contains(text, "経路: \xc0""abcdef         | 入力: 1    | 状態: ok"));
 }

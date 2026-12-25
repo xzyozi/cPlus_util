@@ -259,25 +259,25 @@ Tokenizer::parseToStrVector(const std::vector<std::string> &tokens,
   return out;
 }
 
-// 結果表示（iostream に統一）
-void Tokenizer::printParsed(const ParsedVectors &pv) {
-  std::cout << "[ints   ] size=" << pv.ints.size() << " : ";
+// 結果表示
+void Tokenizer::printParsed(const ParsedVectors &pv, std::ostream &out) {
+  out << "[ints   ] size=" << pv.ints.size() << " : ";
   for (auto v : pv.ints) {
-    std::cout << v << " ";
+    out << v << " ";
   }
-  std::cout << "\n";
+  out << "\n";
 
-  std::cout << "[doubles] size=" << pv.doubles.size() << " : ";
+  out << "[doubles] size=" << pv.doubles.size() << " : ";
   for (auto v : pv.doubles) {
-    std::cout << v << " ";
+    out << v << " ";
   }
-  std::cout << "\n";
+  out << "\n";
 
-  std::cout << "[strings] size=" << pv.strings.size() << " : ";
+  out << "[strings] size=" << pv.strings.size() << " : ";
   for (const auto &v : pv.strings) {
-    std::cout << v << " ";
+    out << v << " ";
   }
-  std::cout << "\n";
+  out << "\n";
 }
 
 } // namespace util

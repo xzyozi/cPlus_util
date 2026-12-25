@@ -1,9 +1,9 @@
-#include <iostream>
-#include <string>
-#include <vector>
-#include <thread>
 #include <chrono>
 #include <iomanip>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
 
 #include "libMenu/menu.hpp"
 
@@ -20,122 +20,113 @@ struct AppSettings {
 } g_settings;
 
 // ====== ユーティリティ ======
-static void print_settings() {
-    std::cout << "=== Current Settings ===\n";
-    std::cout << "Theme      : " << (g_settings.darkTheme ? "Dark" : "Light") << "\n";
-    std::cout << "Language   : " << g_settings.language << "\n";
-    std::cout << "========================\n";
+static void printSettings(std::ostream& out) {
+    out << "=== Current Settings ===\n";
+    out << "Theme      : " << (g_settings.darkTheme ? "Dark" : "Light") << "\n";
+    out << "Language   : " << g_settings.language << "\n";
+    out << "========================\n";
 }
 
 // ====== 参考の処理関数（検索系） ======
-int sample_function() {
-    std::cout << "search branch_id >> ";
+void sampleFunction(ActionContext& ctx) {
+    ctx.out << "search branch_id >> ";
     std::string line;
-    std::getline(std::cin, line);
-    std::cout << "[Search] You entered branch_id: " << line << "\n";
-    return 0;
+    std::getline(ctx.in, line);
+    ctx.out << "[Search] You entered branch_id: " << line << "\n";
 }
 
-int search_by_date() {
-    std::cout << "search date (YYYY-MM-DD) >> ";
+void searchByDate(ActionContext& ctx) {
+    ctx.out << "search date (YYYY-MM-DD) >> ";
     std::string line;
-    std::getline(std::cin, line);
+    std::getline(ctx.in, line);
     if (line.size() == 10 && line[4] == '-' && line[7] == '-') {
-        std::cout << "[Search] Date: " << line << " accepted.\n";
+        ctx.out << "[Search] Date: " << line << " accepted.\n";
     } else {
-        std::cout << "[Search] Invalid date format.\n";
+        ctx.out << "[Search] Invalid date format.\n";
     }
-    return 0;
 }
 
 // ====== 疑似 長時間処理（進捗表示のみ） ======
-int run_long_task() {
-    std::cout << "Running long task...\n";
+void runLongTask(ActionContext& ctx) {
+    ctx.out << "Running long task...\n";
     for (int i = 0; i <= 10; ++i) {
-        std::cout << "  progress: " << (i * 10) << "%\r" << std::flush;
+        ctx.out << "  progress: " << (i * 10) << "%\r" << std::flush;
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
-    std::cout << "\n[Task] Completed.\n";
-    return 0;
+    ctx.out << "\n[Task] Completed.\n";
 }
 
 // ====== 設定操作 ======
-int toggle_theme() {
+void toggleTheme(ActionContext& ctx) {
     g_settings.darkTheme = !g_settings.darkTheme;
-    std::cout << "[Settings] Theme toggled to " << (g_settings.darkTheme ? "Dark" : "Light") << ".\n";
-    print_settings();
-    return 0;
+    ctx.out << "[Settings] Theme toggled to " << (g_settings.darkTheme ? "Dark" : "Light") << ".\n";
+    printSettings(ctx.out);
 }
 
-int change_language() {
-    std::cout << "Language code (ja/en/etc.) >> ";
+void changeLanguage(ActionContext& ctx) {
+    ctx.out << "Language code (ja/en/etc.) >> ";
     std::string line;
-    std::getline(std::cin, line);
+    std::getline(ctx.in, line);
     if (!line.empty()) {
         g_settings.language = line;
-        std::cout << "[Settings] Language set to " << g_settings.language << ".\n";
+        ctx.out << "[Settings] Language set to " << g_settings.language << ".\n";
     } else {
-        std::cout << "[Settings] Language unchanged.\n";
+        ctx.out << "[Settings] Language unchanged.\n";
     }
-    print_settings();
-    return 0;
+    printSettings(ctx.out);
 }
 
-int show_current_settings() {
-    print_settings();
-    return 0;
+void showCurrentSettings(ActionContext& ctx) {
+    printSettings(ctx.out);
 }
 
 // ====== Branches 固定アクション ======
-int open_branch_Tokyo()   { std::cout << "[Branches] Selected branch: Tokyo\n";   return 0; }
-int open_branch_Osaka()   { std::cout << "[Branches] Selected branch: Osaka\n";   return 0; }
-int open_branch_Nagoya()  { std::cout << "[Branches] Selected branch: Nagoya\n";  return 0; }
-int open_branch_Fukuoka() { std::cout << "[Branches] Selected branch: Fukuoka\n"; return 0; }
+void openBranchTokyo(ActionContext& ctx)   { ctx.out << "[Branches] Selected branch: Tokyo\n"; }
+void openBranchOsaka(ActionContext& ctx)   { ctx.out << "[Branches] Selected branch: Osaka\n"; }
+void openBranchNagoya(ActionContext& ctx)  { ctx.out << "[Branches] Selected branch: Nagoya\n"; }
+void openBranchFukuoka(ActionContext& ctx) { ctx.out << "[Branches] Selected branch: Fukuoka\n"; }
 
 // ====== 動的サブメニュー生成 ======
-void build_branches_menu(Menu& branches) {
-    branches.add(MenuItem::actionItem("Open Tokyo",   &open_branch_Tokyo));
-    branches.add(MenuItem::actionItem("Open Osaka",   &open_branch_Osaka));
-    branches.add(MenuItem::actionItem("Open Nagoya",  &open_branch_Nagoya));
-    branches.add(MenuItem::actionItem("Open Fukuoka", &open_branch_Fukuoka));
+void buildBranchesMenu(Menu& branches) {
+    branches.add(MenuItem::actionItem("Open Tokyo",   &openBranchTokyo));
+    branches.add(MenuItem::actionItem("Open Osaka",   &openBranchOsaka));
+    branches.add(MenuItem::actionItem("Open Nagoya",  &openBranchNagoya));
+    branches.add(MenuItem::actionItem("Open Fukuoka", &openBranchFukuoka));
 }
 
 // ====== ログ表示（グローバル g_nav を参照） ======
-int show_logs() {
+void showLogs(ActionContext& ctx) {
     const std::vector<InputLogEntry>& logs = g_nav.logs();
     if (logs.empty()) {
-        std::cout << "[Logs] No entries.\n";
-        return 0;
+        ctx.out << "[ログ] 履歴はありません。\n";
+        return;
     }
-    std::cout << "=== Operation Logs ===\n";
+    ctx.out << "=== 操作ログ ===\n";
     for (size_t i = 0; i < logs.size(); ++i) {
         const InputLogEntry& e = logs[i];
-        std::cout << std::setw(3) << (i + 1) << " : "
-                  << InputLog::fmt_time(e.timestamp) << " | "
-                  << e.menu_path << " | "
-                  << "raw=\"" << e.raw_input << "\" | "
-                  << "choice=" << e.choice_index << " | "
-                  << "status=" << e.status << "\n";
+        ctx.out << std::setw(3) << (i + 1) << " : "
+                << InputLog::formatTime(e.timestamp) << " | "
+                << e.menuPath << " | "
+                << "入力=\"" << e.rawInput << "\" | "
+                << "番号=" << e.choiceIndex << " | "
+                << "状態=" << e.status << "\n";
     }
-    std::cout << "======================\n";
-    return 0;
+    ctx.out << "================\n";
 }
 
 // ====== ヘルプ表示 ======
-int show_help() {
-    std::cout << "=== Help ===\n";
-    std::cout << "1..N - メニュー項目を選択\n";
-    std::cout << "0    - Back（サブメニュー）/ Exit（ルート）\n";
-    std::cout << "数字以外の入力は不正として扱われ、メニューが再表示されます。\n";
-    std::cout << "Action の実行後は自動的に同じメニューへ戻ります。\n";
-    std::cout << "============\n";
-    return 0;
+void showHelp(ActionContext& ctx) {
+    ctx.out << "=== ヘルプ ===\n";
+    ctx.out << "1..N - メニュー項目を選択\n";
+    ctx.out << "0    - 戻る（サブメニュー）/ 終了（ルート）\n";
+    ctx.out << "数字以外の入力は不正として扱われ、メニューが再表示されます。\n";
+    ctx.out << "Action の実行後は自動的に同じメニューへ戻ります。\n";
+    ctx.out << "==============\n";
 }
 
 // ====== About ======
-int show_about() {
-    std::cout << "CUI Menu System - Display-focused navigator\n";
-    return 0;
+void showAbout(ActionContext& ctx) {
+    ctx.out << "CUI メニューシステム\n";
 }
 
 int main() {
@@ -150,25 +141,25 @@ int main() {
     root.add(MenuItem::submenuItem("Search Menu",   search));
     root.add(MenuItem::submenuItem("Settings Menu", settings));
     root.add(MenuItem::submenuItem("Tools Menu",    tools));
-    root.add(MenuItem::actionItem("About", &show_about));
-    root.add(MenuItem::actionItem("Help",  &show_help));
+    root.add(MenuItem::actionItem("About", &showAbout));
+    root.add(MenuItem::actionItem("Help",  &showHelp));
 
     // --- Sub メニュー ---
-    search.add(MenuItem::actionItem("Search by branch_id", &sample_function));
-    search.add(MenuItem::actionItem("Search by date",      &search_by_date));
+    search.add(MenuItem::actionItem("Search by branch_id", &sampleFunction));
+    search.add(MenuItem::actionItem("Search by date",      &searchByDate));
 
     // Branches
-    build_branches_menu(branches);
+    buildBranchesMenu(branches);
     search.add(MenuItem::submenuItem("Branches", branches));
 
     // --- Settings メニュー ---
-    settings.add(MenuItem::actionItem("Toggle Theme",          &toggle_theme));
-    settings.add(MenuItem::actionItem("Change Language",       &change_language));
-    settings.add(MenuItem::actionItem("Show Current Settings", &show_current_settings));
+    settings.add(MenuItem::actionItem("Toggle Theme",          &toggleTheme));
+    settings.add(MenuItem::actionItem("Change Language",       &changeLanguage));
+    settings.add(MenuItem::actionItem("Show Current Settings", &showCurrentSettings));
 
     // --- Tools メニュー ---
-    tools.add(MenuItem::actionItem("Run long task", &run_long_task));
-    tools.add(MenuItem::actionItem("Show logs",     &show_logs));
+    tools.add(MenuItem::actionItem("Run long task", &runLongTask));
+    tools.add(MenuItem::actionItem("Show logs",     &showLogs));
 
     // --- 実行 ---
     g_nav.run(root);
