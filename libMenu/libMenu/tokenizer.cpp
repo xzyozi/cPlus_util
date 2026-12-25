@@ -1,6 +1,5 @@
 #include "tokenizer.hpp"
 
-#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -11,13 +10,50 @@
 
 namespace util {
 
+namespace {
+
+enum class TokenKind {
+  Int,
+  Double,
+  String,
+};
+
+struct ClassifiedToken {
+  TokenKind kind;
+  long long intValue = 0;
+  double doubleValue = 0.0;
+};
+
+ClassifiedToken classifyToken(const std::string &tk) {
+  if (Tokenizer::isIntegerToken(tk)) {
+    try {
+      return ClassifiedToken{TokenKind::Int, std::stoll(tk), 0.0};
+    } catch (...) {
+      // long long の範囲外は double として扱う。失敗した場合はそのまま文字列にする。
+      try {
+        return ClassifiedToken{TokenKind::Double, 0, std::stod(tk)};
+      } catch (...) {
+        return ClassifiedToken{TokenKind::String, 0, 0.0};
+      }
+    }
+  }
+
+  if (Tokenizer::isFloatingToken(tk)) {
+    try {
+      return ClassifiedToken{TokenKind::Double, 0, std::stod(tk)};
+    } catch (...) {
+    }
+  }
+
+  return ClassifiedToken{TokenKind::String, 0, 0.0};
+}
+
+} // namespace
+
 // 文字列分割
 std::vector<std::string> Tokenizer::splitWords(const std::string &s) {
   std::istringstream iss(s);
   std::vector<std::string> tokens;
-  if (!s.empty()) {
-    tokens.reserve(s.length() / 2);
-  }
   for (std::string t; iss >> t;) {
     tokens.push_back(t);
   }
@@ -39,7 +75,7 @@ bool Tokenizer::isFloatingToken(const std::string &s) {
   if (s.empty())
     return false;
   static const std::regex re(
-      R"(^[+-]?(?:\d+\.\d*|\.\d+|\d+(?:\.\d*)?)(?:[eE][+-]?\d+)?$)");
+      R"(^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$)");
   return std::regex_match(s, re);
 }
 
@@ -56,8 +92,7 @@ bool Tokenizer::isValidString(const std::string &s) {
     // ASCII (1バイト文字)。制御文字 (0x00-0x1F, 0x7F)
     // はタブ・改行・復帰だけを許す
     if (c < 0x80) {
-      if (std::iscntrl(static_cast<int>(c)) && c != '\t' && c != '\n' &&
-          c != '\r') {
+      if ((c < 0x20 || c == 0x7F) && c != '\t' && c != '\n' && c != '\r') {
         return false;
       }
       ++i;
@@ -131,31 +166,18 @@ Tokenizer::parseTokens(const std::vector<std::string> &tokens) {
   ParsedVectors out;
 
   for (const auto &tk : tokens) {
-    if (isIntegerToken(tk)) {
-      try {
-        long long v = std::stoll(tk);
-        out.ints.push_back(v);
-        continue;
-      } catch (...) {
-        try {
-          double d = std::stod(tk);
-          out.doubles.push_back(d);
-          continue;
-        } catch (...) {
-        }
-      }
+    const ClassifiedToken parsed = classifyToken(tk);
+    switch (parsed.kind) {
+    case TokenKind::Int:
+      out.ints.push_back(parsed.intValue);
+      break;
+    case TokenKind::Double:
+      out.doubles.push_back(parsed.doubleValue);
+      break;
+    case TokenKind::String:
+      out.strings.push_back(tk);
+      break;
     }
-
-    if (isFloatingToken(tk)) {
-      try {
-        double d = std::stod(tk);
-        out.doubles.push_back(d);
-        continue;
-      } catch (...) {
-      }
-    }
-
-    out.strings.push_back(tk);
   }
   return out;
 }
@@ -187,7 +209,9 @@ std::string Tokenizer::normalizeDoubleToString(double value) {
   }
 
   // 指数表記（例: 1e-20、1.5e+00）
-  std::snprintf(buf, sizeof(buf), "%.*e", digits - 1, value);
+  const int sciLen = std::snprintf(buf, sizeof(buf), "%.*e", digits - 1, value);
+  if (sciLen < 0 || static_cast<std::size_t>(sciLen) >= sizeof(buf))
+    return "";
   const std::string sci(buf);
   const std::size_t ePos = sci.find('e');
   const long exp10 = (ePos == std::string::npos)
@@ -215,34 +239,22 @@ Tokenizer::parseToStrVector(const std::vector<std::string> &tokens,
   out.reserve(tokens.size());
 
   for (const auto &tk : tokens) {
-    if (isIntegerToken(tk)) {
-      try {
-        long long v = std::stoll(tk);
-        std::string val = std::to_string(v);
-        out.push_back(tagStyle == TagStyle::Prefix ? "INT:" + val : val);
-        continue;
-      } catch (...) {
-        try {
-          double d = std::stod(tk);
-          std::string val = normalizeDoubleToString(d);
-          out.push_back(tagStyle == TagStyle::Prefix ? "FLOAT:" + val : val);
-          continue;
-        } catch (...) {
-        }
-      }
+    const ClassifiedToken parsed = classifyToken(tk);
+    switch (parsed.kind) {
+    case TokenKind::Int: {
+      const std::string val = std::to_string(parsed.intValue);
+      out.push_back(tagStyle == TagStyle::Prefix ? "INT:" + val : val);
+      break;
     }
-
-    if (isFloatingToken(tk)) {
-      try {
-        double d = std::stod(tk);
-        std::string val = normalizeDoubleToString(d);
-        out.push_back(tagStyle == TagStyle::Prefix ? "FLOAT:" + val : val);
-        continue;
-      } catch (...) {
-      }
+    case TokenKind::Double: {
+      const std::string val = normalizeDoubleToString(parsed.doubleValue);
+      out.push_back(tagStyle == TagStyle::Prefix ? "FLOAT:" + val : val);
+      break;
     }
-
-    out.push_back(tagStyle == TagStyle::Prefix ? "STR:" + tk : tk);
+    case TokenKind::String:
+      out.push_back(tagStyle == TagStyle::Prefix ? "STR:" + tk : tk);
+      break;
+    }
   }
   return out;
 }

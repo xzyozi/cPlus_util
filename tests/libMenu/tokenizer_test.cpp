@@ -128,6 +128,13 @@ TEST_CASE("Tokenizer: parseTokens は整数・小数・文字列に振り分け�
     CHECK(pv.doubles.empty());
     CHECK(pv.strings == strings);
   }
+  SUBCASE("long long と double の両方の範囲を超える整数は文字列として扱う") {
+    const std::string huge(400, '9');
+    const Tokenizer::ParsedVectors pv = Tokenizer::parseTokens({huge});
+    CHECK(pv.ints.empty());
+    CHECK(pv.doubles.empty());
+    CHECK(pv.strings == Strings{huge});
+  }
 }
 
 TEST_CASE("Tokenizer: parseToStrVector は種類に応じた文字列に変換する") {

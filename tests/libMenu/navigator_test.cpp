@@ -259,3 +259,15 @@ TEST_CASE("InputLog: パンくずは表示幅15桁で揃え、超える分は文
     // 7文字で14桁。8文字目で16桁になるので切り、残り1桁を空白で埋める
     CHECK(contains(text, "menu_path: 設定メニュー詳  | In: あ   | St: ok"));
 }
+
+TEST_CASE("InputLog: 不正な UTF-8 バイトが混入しても後続の ASCII 文字を消費しない") {
+    cui::InputLog log;
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "\xc0""abcdef", "1", 1, "ok"});
+
+    std::ostringstream out;
+    log.display(out);
+    const std::string text = out.str();
+
+    // "\xc0" は1バイト・1桁幅扱いとなり、"abcdef" がそのまま残る（計7桁 + 埋め空白8個）
+    CHECK(contains(text, "menu_path: \xc0""abcdef         | In: 1    | St: ok"));
+}
