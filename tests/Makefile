@@ -33,7 +33,7 @@ GENDIR = generated
 OBJDIR = $(GENDIR)/obj
 
 # テスト対象のライブラリ。追加するときは、ここと下の $(eval ...) に1行ずつ足す
-TEST_LIBS = libArgs libConf libGdb libMenu
+TEST_LIBS = libArgs libConf libGdb libMenu libTokenizer
 
 all: test
 
@@ -83,6 +83,7 @@ $(eval $(call LIB_TEST,libArgs,c++17,yes))
 $(eval $(call LIB_TEST,libConf,c++11,yes))
 $(eval $(call LIB_TEST,libGdb,c++11,no))
 $(eval $(call LIB_TEST,libMenu,c++17,yes))
+$(eval $(call LIB_TEST,libTokenizer,c++17,yes))
 
 # libGdb: run_tests.sh の回帰テストと、gdb_probe の最適化時の確認
 #   run_tests_regression.sh … bash。ドライバと gdb をスタブにするので g++・gdb は不要

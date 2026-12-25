@@ -1,6 +1,7 @@
 #ifndef UTIL_TOKENIZER_HPP
 #define UTIL_TOKENIZER_HPP
 
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -45,7 +46,7 @@ public:
         const std::vector<std::string>& tokens,
         TagStyle tagStyle = TagStyle::None
     );
-    static void printParsed(const ParsedVectors& pv);
+    static void printParsed(const ParsedVectors& pv, std::ostream& out = std::cout);
 };
 
 } // namespace util

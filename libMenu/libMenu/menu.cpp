@@ -72,22 +72,10 @@ std::string fitColumns(const std::string& text, std::size_t width, bool truncate
     return out;
 }
 
-// Back / Exit を除いた表示対象の項目一覧を返す
-std::vector<const MenuItem*> collectVisibleItems(const Menu& menu) {
-    std::vector<const MenuItem*> visible;
-    visible.reserve(menu.items().size());
-    for (const auto& it : menu.items()) {
-        if (it.kind != MenuItemKind::Back && it.kind != MenuItemKind::Exit) {
-            visible.push_back(&it);
-        }
-    }
-    return visible;
-}
-
 } // namespace
 
 // ===== InputLog =====
-std::string InputLog::fmt_time(std::chrono::system_clock::time_point tp) {
+std::string InputLog::formatTime(std::chrono::system_clock::time_point tp) {
     std::time_t tt = std::chrono::system_clock::to_time_t(tp);
     std::tm tm{};
 #ifdef _WIN32
@@ -101,13 +89,13 @@ std::string InputLog::fmt_time(std::chrono::system_clock::time_point tp) {
 }
 
 void InputLog::display(std::ostream& out) const {
-    out << "\n[History] Records: " << entries_.size() << "\n";
+    out << "\n[履歴] 件数: " << entries_.size() << "\n";
     out << "-------------------------------------------------------------\n";
     for (const auto& entry : entries_) {
-        out << fmt_time(entry.timestamp) << " | "
-            << "menu_path: " << fitColumns(entry.menu_path, 15, true) << " | "
-            << "In: " << fitColumns(entry.raw_input, 4, false) << " | "
-            << "St: " << entry.status << "\n";
+        out << formatTime(entry.timestamp) << " | "
+            << "経路: " << fitColumns(entry.menuPath, 15, true) << " | "
+            << "入力: " << fitColumns(entry.rawInput, 4, false) << " | "
+            << "状態: " << entry.status << "\n";
     }
     out << "-------------------------------------------------------------\n";
 }
@@ -127,46 +115,61 @@ void Navigator::run(const Menu& root) {
     while (running && !stack_.empty()) {
         render();
         int choice = kInvalidInput;
-        if (!read_choice(choice)) {
+        if (!readChoice(choice)) {
             out_ << "\n[!] 入力が得られませんでした（EOF）。終了します。\n";
             break;
         }
-        int n = choice;
+        const int n = choice;
         const Menu& cur = *stack_.back();
 
-        // 0: Back/Exit。入力を受けたメニューのパンくずで記録してから戻る
+        // 0: 戻る/終了。入力を受けたメニューのパンくずで記録してから戻る
         if (n == 0) {
-            log_.record(make_log(last_raw_input_, 0, "ok"));
-            if (stack_.size() == 1) { running = false; out_ << "Bye.\n"; }
-            else { stack_.pop_back(); }
+            log_.record(makeLog(lastRawInput_, 0, "ok"));
+            if (stack_.size() == 1) {
+                running = false;
+                out_ << "終了します。\n";
+            } else {
+                stack_.pop_back();
+            }
             continue;
         }
 
-        const std::vector<const MenuItem*> visible = collectVisibleItems(cur);
-        const int visibleCount = static_cast<int>(visible.size());
-        if (n < 0 || n > visibleCount) {
-            log_.record(make_log(last_raw_input_, kInvalidInput, "invalid"));
-            out_ << "[!] 番号が不正です。0〜" << visibleCount << " で選択してください。\n\n";
+        const std::vector<MenuItem>& items = cur.items();
+        const int itemCount = static_cast<int>(items.size());
+        if (n < 0 || n > itemCount) {
+            log_.record(makeLog(lastRawInput_, kInvalidInput, "invalid"));
+            out_ << "[!] 番号が不正です。0〜" << itemCount << " で選択してください。\n\n";
             continue;
         }
 
-        const MenuItem& item = *visible[static_cast<std::size_t>(n - 1)];
-        log_.record(make_log(last_raw_input_, n, "ok"));
-
-        switch (item.kind) {
-            case MenuItemKind::Action:
-                try { if (item.action) (void)item.action(); }
-                catch (const std::exception& e) {
+        const MenuItem& item = items[static_cast<std::size_t>(n - 1)];
+        switch (item.kind()) {
+            case MenuItemKind::Action: {
+                const std::string path = breadcrumb();
+                ActionContext ctx{
+                    out_,
+                    in_,
+                    path,
+                    n,
+                    item.label(),
+                    [this, path, n](const std::string& raw, const std::string& status) {
+                        log_.record(InputLogEntry{
+                            std::chrono::system_clock::now(), path, raw, n, status});
+                    },
+                };
+                try {
+                    if (item.action()) item.action()(ctx);
+                    log_.record(makeLog(lastRawInput_, n, "ok"));
+                } catch (const std::exception& e) {
                     out_ << "[!] 例外: " << e.what() << "\n";
-                    log_.record(make_log("action-exception", n, "error"));
+                    log_.record(makeLog(lastRawInput_, n, "error"));
                 }
                 break;
+            }
             case MenuItemKind::Submenu:
-                if (item.child) stack_.push_back(item.child);
+                log_.record(makeLog(lastRawInput_, n, "ok"));
+                if (item.child()) stack_.push_back(item.child());
                 else out_ << "[!] 子メニューが設定されていません。\n";
-                break;
-            case MenuItemKind::Back:
-            case MenuItemKind::Exit:
                 break;
         }
     }
@@ -175,11 +178,11 @@ void Navigator::run(const Menu& root) {
 void Navigator::render() const {
     const Menu& m = *stack_.back();
     out_ << "\n    === " << breadcrumb() << " ===\n";
-    const std::vector<const MenuItem*> visible = collectVisibleItems(m);
-    for (std::size_t i = 0; i < visible.size(); ++i) {
-        out_ << "    " << (i + 1) << ") " << visible[i]->label << "\n";
+    const std::vector<MenuItem>& items = m.items();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        out_ << "    " << (i + 1) << ") " << items[i].label() << "\n";
     }
-    out_ << "    " << "0) " << (stack_.size() == 1 ? "Exit" : "Back") << "\n";
+    out_ << "    " << "0) " << (stack_.size() == 1 ? "終了" : "戻る") << "\n";
     out_ << "  番号を入力してください: ";
 }
 
@@ -192,10 +195,10 @@ std::string Navigator::breadcrumb() const {
     return oss.str();
 }
 
-bool Navigator::read_choice(int& out) {
+bool Navigator::readChoice(int& out) {
     std::string line;
     if (!std::getline(in_, line)) return false; // EOF
-    last_raw_input_ = line;
+    lastRawInput_ = line;
     std::istringstream iss(line);
     int n;
     if (iss >> n) { out = n; return true; }
@@ -203,11 +206,11 @@ bool Navigator::read_choice(int& out) {
     return true;
 }
 
-InputLogEntry Navigator::make_log(const std::string& raw, int choice, const std::string& status) const {
+InputLogEntry Navigator::makeLog(const std::string& raw, int choice, const std::string& status) const {
     return InputLogEntry{std::chrono::system_clock::now(), breadcrumb(), raw, choice, status};
 }
 
-void Navigator::show_history() const {
+void Navigator::showHistory() const {
     log_.display(out_);
 }
 

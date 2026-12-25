@@ -1,21 +1,33 @@
 #ifndef CUI_MENU_HPP
 #define CUI_MENU_HPP
 
+#include <chrono>
+#include <functional>
+#include <iostream>
 #include <string>
 #include <vector>
-#include <chrono>
-#include <iostream>
 
 #include "menuItem.hpp"
 
 namespace cui {
 
+// ====== Action 実行コンテキスト ======
+struct ActionContext {
+    std::ostream& out;
+    std::istream& in;
+    std::string menuPath;
+    int choiceIndex;
+    std::string label;
+    /// Action 内の詳細操作や外部処理の結果を Navigator の履歴へ記録するフック
+    std::function<void(const std::string& raw, const std::string& status)> recordLog;
+};
+
 // ====== ログ定義 ======
 struct InputLogEntry {
     std::chrono::system_clock::time_point timestamp;
-    std::string menu_path;   // "Main > Search" など
-    std::string raw_input;   // ユーザ生入力
-    int choice_index;        // 選択番号（kInvalidInput: 無効）
+    std::string menuPath;    // "Main > Search" など
+    std::string rawInput;    // ユーザ生入力
+    int choiceIndex;         // 選択番号（kInvalidInput: 無効）
     std::string status;      // "ok", "invalid", "error" など
 };
 
@@ -23,7 +35,7 @@ class InputLog {
 public:
     void record(const InputLogEntry& e) { entries_.push_back(e); }
     const std::vector<InputLogEntry>& entries() const { return entries_; }
-    static std::string fmt_time(std::chrono::system_clock::time_point tp);
+    static std::string formatTime(std::chrono::system_clock::time_point tp);
     void display(std::ostream& out) const;
 private:
     std::vector<InputLogEntry> entries_;
@@ -51,18 +63,18 @@ public:
     explicit Navigator(std::ostream& out = std::cout, std::istream& in = std::cin);
     void run(const Menu& root);
     const std::vector<InputLogEntry>& logs() const { return log_.entries(); }
-    void show_history() const;
+    void showHistory() const;
 private:
     std::ostream& out_;
     std::istream& in_;
     std::vector<const Menu*> stack_;
     InputLog log_;
-    std::string last_raw_input_;
+    std::string lastRawInput_;
 
     void render() const;
     std::string breadcrumb() const;
-    bool read_choice(int& out);
-    InputLogEntry make_log(const std::string& raw, int choice, const std::string& status) const;
+    bool readChoice(int& out);
+    InputLogEntry makeLog(const std::string& raw, int choice, const std::string& status) const;
 };
 
 } // namespace cui
