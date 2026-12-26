@@ -207,14 +207,15 @@ std::string InputLog::formatTime(std::chrono::system_clock::time_point tp) {
 
 void InputLog::display(std::ostream& out) const {
     out << "\n[履歴] 件数: " << entries_.size() << "\n";
-    out << "-----------------------------------------------------------------------------\n";
+    out << "---------------------------------------------------------------------------------------------\n";
     for (const auto& entry : entries_) {
         out << formatTime(entry.timestamp) << " | "
             << "経路: " << fitColumnsMiddle(entry.menuPath, 24) << " | "
             << "入力: " << fitColumns(entry.rawInput, 4, false) << " | "
-            << "状態: " << entry.status << "\n";
+            << "状態: " << entry.status << " | "
+            << "項目: " << (entry.label.empty() ? "-" : entry.label) << "\n";
     }
-    out << "-----------------------------------------------------------------------------\n";
+    out << "---------------------------------------------------------------------------------------------\n";
 }
 
 // ===== Menu =====

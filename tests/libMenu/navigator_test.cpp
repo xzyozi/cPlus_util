@@ -299,6 +299,7 @@ TEST_CASE("Navigator: showHistory は記録件数と各行を日本語で出力�
     CHECK(contains(out, "[履歴] 件数: 1"));
     CHECK(contains(out, "経路: Main"));
     CHECK(contains(out, "状態: ok"));
+    CHECK(contains(out, "項目: 終了"));
 }
 
 TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 を出力しない") {
@@ -369,5 +370,20 @@ TEST_CASE("InputLog: 不正な UTF-8 バイトが混入しても後続の ASCII 
     const std::string text = out.str();
 
     // "\xc0" は1バイト・1桁幅扱いとなり、"abcdef" がそのまま残る（計7桁 + 埋め空白17個）
-    CHECK(contains(text, "経路: \xc0""abcdef                  | 入力: 1    | 状態: ok"));
+    CHECK(contains(text, "経路: \xc0""abcdef                  | 入力: 1    | 状態: ok | 項目: -"));
+}
+
+TEST_CASE("InputLog: display は行末に項目名（空なら -）を出力する") {
+    cui::InputLog log;
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main", "1", 1, "ok", "検索メニュー"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main", "0", 0, "ok", "終了"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main", "x", Navigator::kInvalidInput, "invalid", ""});
+
+    std::ostringstream out;
+    log.display(out);
+    const std::string text = out.str();
+
+    CHECK(contains(text, "状態: ok | 項目: 検索メニュー\n"));
+    CHECK(contains(text, "状態: ok | 項目: 終了\n"));
+    CHECK(contains(text, "状態: invalid | 項目: -\n"));
 }
