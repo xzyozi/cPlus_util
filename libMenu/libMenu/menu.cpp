@@ -1,5 +1,6 @@
 #include "menu.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <ctime>
 #include <exception>
@@ -72,6 +73,122 @@ std::string fitColumns(const std::string& text, std::size_t width, bool truncate
     return out;
 }
 
+std::size_t calcDisplayWidth(const std::string& text) {
+    std::size_t width = 0;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const std::size_t bytes = utf8CharBytes(text, i);
+        width += (1 == bytes) ? 1 : 2;
+        i += bytes;
+    }
+    return width;
+}
+
+std::string takeHeadColumns(const std::string& text, std::size_t maxWidth) {
+    std::string out;
+    std::size_t width = 0;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const std::size_t bytes = utf8CharBytes(text, i);
+        const std::size_t charWidth = (1 == bytes) ? 1 : 2;
+        if (width + charWidth > maxWidth) break;
+        out.append(text, i, bytes);
+        width += charWidth;
+        i += bytes;
+    }
+    return out;
+}
+
+std::string takeTailColumns(const std::string& text, std::size_t maxWidth) {
+    struct CharSpan {
+        std::size_t offset;
+        std::size_t width;
+    };
+    std::vector<CharSpan> chars;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const std::size_t bytes = utf8CharBytes(text, i);
+        chars.push_back(CharSpan{i, (1 == bytes) ? 1u : 2u});
+        i += bytes;
+    }
+
+    std::size_t width = 0;
+    std::size_t startIdx = chars.size();
+    while (startIdx > 0 && width + chars[startIdx - 1].width <= maxWidth) {
+        --startIdx;
+        width += chars[startIdx].width;
+    }
+    if (startIdx >= chars.size()) return "";
+    return text.substr(chars[startIdx].offset);
+}
+
+std::string padRightColumns(std::string text, std::size_t width) {
+    const std::size_t current = calcDisplayWidth(text);
+    if (current < width) text.append(width - current, ' ');
+    return text;
+}
+
+// 表示幅 width 桁に合わせる（先頭と末尾を残す中間省略）。
+// " > " 区切りの階層がある場合は、先頭セグメントと末尾側のセグメントを優先して残す。
+// 表示幅は近似で、1バイト文字を1桁、それ以外（日本語など）を2桁として数える。
+std::string fitColumnsMiddle(const std::string& text, std::size_t width) {
+    if (calcDisplayWidth(text) <= width) {
+        return padRightColumns(text, width);
+    }
+
+    const std::string sep = " > ";
+    std::vector<std::string> segments;
+    std::size_t pos = 0;
+    while (true) {
+        const std::size_t found = text.find(sep, pos);
+        if (found == std::string::npos) {
+            segments.push_back(text.substr(pos));
+            break;
+        }
+        segments.push_back(text.substr(pos, found - pos));
+        pos = found + sep.size();
+    }
+
+    // 3階層以上なら "先頭 > ... > 末尾側..." の形で収まる範囲を残す
+    if (segments.size() >= 3) {
+        const std::string head = segments.front() + " > ... > ";
+        const std::size_t headWidth = calcDisplayWidth(head);
+        std::string tail = segments.back();
+        if (headWidth + calcDisplayWidth(tail) <= width) {
+            for (std::size_t idx = segments.size() - 1; idx > 1; --idx) {
+                const std::string candidate = segments[idx - 1] + sep + tail;
+                if (headWidth + calcDisplayWidth(candidate) <= width) {
+                    tail = candidate;
+                } else {
+                    break;
+                }
+            }
+            return padRightColumns(head + tail, width);
+        }
+    }
+
+    // 2階層以上で先頭セグメントが十分短ければ "先頭 > ...末尾" の形にする
+    if (segments.size() >= 2) {
+        const std::string prefix = segments.front() + sep + "...";
+        const std::size_t prefixWidth = calcDisplayWidth(prefix);
+        if (prefixWidth + 4 <= width) {
+            const std::string tail = takeTailColumns(segments.back(), width - prefixWidth);
+            return padRightColumns(prefix + tail, width);
+        }
+    }
+
+    // 上記に当てはまらない場合は文字単位で先頭と末尾を残して中央を "..." にする
+    if (width <= 3) {
+        return padRightColumns(takeTailColumns(text, width), width);
+    }
+    const std::size_t body = width - 3;
+    const std::size_t headBudget = body / 2;
+    const std::size_t tailBudget = body - headBudget;
+    return padRightColumns(
+        takeHeadColumns(text, headBudget) + "..." + takeTailColumns(text, tailBudget),
+        width);
+}
+
 } // namespace
 
 // ===== InputLog =====
@@ -90,14 +207,14 @@ std::string InputLog::formatTime(std::chrono::system_clock::time_point tp) {
 
 void InputLog::display(std::ostream& out) const {
     out << "\n[履歴] 件数: " << entries_.size() << "\n";
-    out << "-------------------------------------------------------------\n";
+    out << "-----------------------------------------------------------------------------\n";
     for (const auto& entry : entries_) {
         out << formatTime(entry.timestamp) << " | "
-            << "経路: " << fitColumns(entry.menuPath, 15, true) << " | "
+            << "経路: " << fitColumnsMiddle(entry.menuPath, 24) << " | "
             << "入力: " << fitColumns(entry.rawInput, 4, false) << " | "
             << "状態: " << entry.status << "\n";
     }
-    out << "-------------------------------------------------------------\n";
+    out << "-----------------------------------------------------------------------------\n";
 }
 
 // ===== Menu =====
@@ -124,8 +241,9 @@ void Navigator::run(const Menu& root) {
 
         // 0: 戻る/終了。入力を受けたメニューのパンくずで記録してから戻る
         if (n == 0) {
-            log_.record(makeLog(lastRawInput_, 0, "ok"));
-            if (stack_.size() == 1) {
+            const bool isRoot = (stack_.size() == 1);
+            log_.record(makeLog(lastRawInput_, 0, "ok", isRoot ? "終了" : "戻る"));
+            if (isRoot) {
                 running = false;
                 out_ << "終了します。\n";
             } else {
@@ -137,7 +255,7 @@ void Navigator::run(const Menu& root) {
         const std::vector<MenuItem>& items = cur.items();
         const int itemCount = static_cast<int>(items.size());
         if (n < 0 || n > itemCount) {
-            log_.record(makeLog(lastRawInput_, kInvalidInput, "invalid"));
+            log_.record(makeLog(lastRawInput_, kInvalidInput, "invalid", ""));
             out_ << "[!] 番号が不正です。0〜" << itemCount << " で選択してください。\n\n";
             continue;
         }
@@ -146,30 +264,38 @@ void Navigator::run(const Menu& root) {
         switch (item.kind()) {
             case MenuItemKind::Action: {
                 const std::string path = breadcrumb();
+                const std::string label = item.label();
                 ActionContext ctx{
                     out_,
                     in_,
                     path,
                     n,
-                    item.label(),
-                    [this, path, n](const std::string& raw, const std::string& status) {
+                    label,
+                    [this, path, n, label](const std::string& raw, const std::string& status) {
                         log_.record(InputLogEntry{
-                            std::chrono::system_clock::now(), path, raw, n, status});
+                            std::chrono::system_clock::now(), path, raw, n, status, label});
                     },
                 };
                 try {
                     if (item.action()) item.action()(ctx);
-                    log_.record(makeLog(lastRawInput_, n, "ok"));
+                    log_.record(makeLog(lastRawInput_, n, "ok", label));
                 } catch (const std::exception& e) {
                     out_ << "[!] 例外: " << e.what() << "\n";
-                    log_.record(makeLog(lastRawInput_, n, "error"));
+                    log_.record(makeLog(lastRawInput_, n, "error", label));
                 }
                 break;
             }
             case MenuItemKind::Submenu:
-                log_.record(makeLog(lastRawInput_, n, "ok"));
-                if (item.child()) stack_.push_back(item.child());
-                else out_ << "[!] 子メニューが設定されていません。\n";
+                if (!item.child()) {
+                    log_.record(makeLog(lastRawInput_, n, "ok", item.label()));
+                    out_ << "[!] 子メニューが設定されていません。\n";
+                } else if (std::find(stack_.begin(), stack_.end(), item.child()) != stack_.end()) {
+                    log_.record(makeLog(lastRawInput_, n, "error", item.label()));
+                    out_ << "[!] 循環参照を検出したため、サブメニューへ移動できません。\n";
+                } else {
+                    log_.record(makeLog(lastRawInput_, n, "ok", item.label()));
+                    stack_.push_back(item.child());
+                }
                 break;
         }
     }
@@ -206,8 +332,8 @@ bool Navigator::readChoice(int& out) {
     return true;
 }
 
-InputLogEntry Navigator::makeLog(const std::string& raw, int choice, const std::string& status) const {
-    return InputLogEntry{std::chrono::system_clock::now(), breadcrumb(), raw, choice, status};
+InputLogEntry Navigator::makeLog(const std::string& raw, int choice, const std::string& status, const std::string& label) const {
+    return InputLogEntry{std::chrono::system_clock::now(), breadcrumb(), raw, choice, status, label};
 }
 
 void Navigator::showHistory() const {

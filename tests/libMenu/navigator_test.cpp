@@ -91,6 +91,7 @@ TEST_CASE("Navigator: ルートで 0 を入力すると終了し、履歴に1件
     CHECK(logs[0].rawInput == "0");
     CHECK(logs[0].choiceIndex == 0);
     CHECK(logs[0].status == "ok");
+    CHECK(logs[0].label == "終了");
     CHECK(contains(s.out.str(), "0) 終了"));
     CHECK(contains(s.out.str(), "終了します。"));
 }
@@ -110,7 +111,9 @@ TEST_CASE("Navigator: Action を選ぶと実行し、同じメニューに戻る
     CHECK(logs[0].rawInput == "1");
     CHECK(logs[0].choiceIndex == 1);
     CHECK(logs[0].status == "ok");
+    CHECK(logs[0].label == "Count");
     CHECK(logs[2].choiceIndex == 0);
+    CHECK(logs[2].label == "終了");
     CHECK(contains(s.out.str(), "1) Count"));
 }
 
@@ -135,8 +138,10 @@ TEST_CASE("Navigator: Action はコンテキスト経由で差し替えた入出
     REQUIRE(logs.size() == 3u);
     CHECK(logs[0].rawInput == "sub:hello");
     CHECK(logs[0].status == "custom");
+    CHECK(logs[0].label == "Echo");
     CHECK(logs[1].rawInput == "1");
     CHECK(logs[1].status == "ok");
+    CHECK(logs[1].label == "Echo");
     CHECK(logs[2].choiceIndex == 0);
 }
 
@@ -157,10 +162,13 @@ TEST_CASE("Navigator: サブメニューへ移り、0 で戻る") {
     REQUIRE(logs.size() == 3u);
     CHECK(logs[0].menuPath == "Main");
     CHECK(logs[0].choiceIndex == 1);
+    CHECK(logs[0].label == "Go Sub");
     CHECK(logs[1].choiceIndex == 0);
     // 0 で戻った履歴は、入力を受けたメニューのパンくずで記録する（Issue #33 の 4）
     CHECK(logs[1].menuPath == "Main > Sub");
+    CHECK(logs[1].label == "戻る");
     CHECK(logs[2].menuPath == "Main");
+    CHECK(logs[2].label == "終了");
 }
 
 TEST_CASE("Navigator: 数値として読めない入力は不正として記録し、再表示する") {
@@ -177,6 +185,7 @@ TEST_CASE("Navigator: 数値として読めない入力は不正として記録�
     CHECK(logs[0].rawInput == "abc");
     CHECK(logs[0].choiceIndex == Navigator::kInvalidInput);
     CHECK(logs[0].status == "invalid");
+    CHECK(logs[0].label.empty());
     CHECK(contains(s.out.str(), "0〜1 で選択してください"));
 }
 
@@ -251,6 +260,7 @@ TEST_CASE("Navigator: Action の std::exception は捕捉して error 1件のみ
     CHECK(logs[0].rawInput == "1");
     CHECK(logs[0].choiceIndex == 1);
     CHECK(logs[0].status == "error");
+    CHECK(logs[0].label == "Boom");
     CHECK(logs[1].choiceIndex == 0);
     CHECK(logs[1].status == "ok");
 }
@@ -302,19 +312,52 @@ TEST_CASE("InputLog: 日本語のパンくずを表示しても不正な UTF-8 �
     CHECK(isValidUtf8(out.str()));
 }
 
-TEST_CASE("InputLog: パンくずは表示幅15桁で揃え、超える分は文字単位で切る") {
+TEST_CASE("Navigator: submenuItem の循環参照を検出して遷移を防ぐ") {
+    Menu root("Main");
+    Menu sub("Sub");
+    root.add(MenuItem::submenuItem("Go Sub", sub));
+    sub.add(MenuItem::submenuItem("Back To Main", root));
+
+    Session s("1\n1\n0\n0\n");
+    s.nav.run(root);
+
+    CHECK(contains(s.out.str(), "循環参照を検出したため"));
+    const std::vector<InputLogEntry>& logs = s.nav.logs();
+    REQUIRE(logs.size() == 4u);
+    CHECK(logs[0].menuPath == "Main");
+    CHECK(logs[0].status == "ok");
+    CHECK(logs[1].menuPath == "Main > Sub");
+    CHECK(logs[1].status == "error");
+    CHECK(logs[1].label == "Back To Main");
+    CHECK(logs[2].menuPath == "Main > Sub");
+    CHECK(logs[2].label == "戻る");
+    CHECK(logs[3].menuPath == "Main");
+    CHECK(logs[3].label == "終了");
+}
+
+TEST_CASE("InputLog: パンくずは表示幅24桁で揃え、超える分は中間省略する") {
     // 表示幅は1バイト文字を1桁、それ以外を2桁として数える
     cui::InputLog log;
     log.record(InputLogEntry{std::chrono::system_clock::now(), "Main", "1", 1, "ok"});
-    log.record(InputLogEntry{std::chrono::system_clock::now(), "設定メニュー詳細画面", "あ", 1, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main > Search > Branches", "1", 1, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main > Search > Branches > Tokyo", "0", 0, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main > A > B > C > D > E > F", "2", 2, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main > Settings > VeryLongSubMenuName", "1", 1, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "Main > 設定メニュー詳細画面", "1", 1, "ok"});
+    log.record(InputLogEntry{std::chrono::system_clock::now(), "とても長い単独の日本語メニュータイトル表示テスト", "あ", 1, "ok"});
 
     std::ostringstream out;
     log.display(out);
     const std::string text = out.str();
 
-    CHECK(contains(text, "経路: Main            | 入力: 1    | 状態: ok"));
-    // 7文字で14桁。8文字目で16桁になるので切り、残り1桁を空白で埋める
-    CHECK(contains(text, "経路: 設定メニュー詳  | 入力: あ   | 状態: ok"));
+    CHECK(isValidUtf8(text));
+    CHECK(contains(text, "経路: Main                     | 入力: 1    | 状態: ok"));
+    CHECK(contains(text, "経路: Main > Search > Branches | 入力: 1    | 状態: ok"));
+    CHECK(contains(text, "経路: Main > ... > Tokyo       | 入力: 0    | 状態: ok"));
+    CHECK(contains(text, "経路: Main > ... > D > E > F   | 入力: 2    | 状態: ok"));
+    CHECK(contains(text, "経路: Main > ...ongSubMenuName | 入力: 1    | 状態: ok"));
+    CHECK(contains(text, "経路: Main > ...ニュー詳細画面 | 入力: 1    | 状態: ok"));
+    CHECK(contains(text, "経路: とても長い...表示テスト  | 入力: あ   | 状態: ok"));
 }
 
 TEST_CASE("InputLog: 不正な UTF-8 バイトが混入しても後続の ASCII 文字を消費しない") {
@@ -325,6 +368,6 @@ TEST_CASE("InputLog: 不正な UTF-8 バイトが混入しても後続の ASCII 
     log.display(out);
     const std::string text = out.str();
 
-    // "\xc0" は1バイト・1桁幅扱いとなり、"abcdef" がそのまま残る（計7桁 + 埋め空白8個）
-    CHECK(contains(text, "経路: \xc0""abcdef         | 入力: 1    | 状態: ok"));
+    // "\xc0" は1バイト・1桁幅扱いとなり、"abcdef" がそのまま残る（計7桁 + 埋め空白17個）
+    CHECK(contains(text, "経路: \xc0""abcdef                  | 入力: 1    | 状態: ok"));
 }
