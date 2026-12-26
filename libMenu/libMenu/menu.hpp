@@ -29,6 +29,7 @@ struct InputLogEntry {
     std::string rawInput;    // ユーザ生入力
     int choiceIndex;         // 選択番号（kInvalidInput: 無効）
     std::string status;      // "ok", "invalid", "error" など
+    std::string label = "";  // 選択した項目の表示名（"戻る" / "終了" / "" など）
 };
 
 class InputLog {
@@ -74,7 +75,7 @@ private:
     void render() const;
     std::string breadcrumb() const;
     bool readChoice(int& out);
-    InputLogEntry makeLog(const std::string& raw, int choice, const std::string& status) const;
+    InputLogEntry makeLog(const std::string& raw, int choice, const std::string& status, const std::string& label = "") const;
 };
 
 } // namespace cui
