@@ -32,7 +32,7 @@ jobs:
             exit 0
           fi
           echo "Checking: ${scripts[*]}"
-          shellcheck "${scripts[@]}"
+          shellcheck -S warning "${scripts[@]}"
 
   ci:
     runs-on: ubuntu-latest

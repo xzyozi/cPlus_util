@@ -51,7 +51,7 @@ CASE_TIMEOUT="${CASE_TIMEOUT:-60}"  # 1ケースの時間の上限（秒）。0 
 CASE_COLS=4                         # ケース表の列数: id / case / exp_ret / exp_value
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+cd "$SCRIPT_DIR" || exit 1
 
 EVIDENCE_ROOT="${GENDIR}/evidence"
 USE_GDB=0

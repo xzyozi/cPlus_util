@@ -28,7 +28,7 @@ done
 
 # このファイルは .github/scripts/ にあるため、リポジトリルートは 2 つ上。
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$ROOT_DIR"
+cd "$ROOT_DIR" || exit 1
 
 if [ "${GITHUB_ACTIONS:-}" = "true" ] && ! command -v gdb >/dev/null 2>&1; then
   echo "Installing gdb for the --gdb tests"

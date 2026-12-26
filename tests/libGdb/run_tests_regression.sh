@@ -32,6 +32,13 @@ check() {  # check <説明> <条件が真なら 0>
     FAILED=$((FAILED + 1))
   fi
 }
+check_rc() {  # check_rc <説明> <実際> <期待>
+  if [ "$2" -eq "$3" ]; then check "$1" 0; else check "$1" 1; fi
+}
+check_cond() {  # check_cond <説明> <コマンド...>
+  local desc="$1"; shift
+  if "$@"; then check "$desc" 0; else check "$desc" 1; fi
+}
 contains() { grep -q -F -- "$2" "$1"; }  # contains <ファイル> <文字列>
 
 # --- スタブ -------------------------------------------------
@@ -92,9 +99,9 @@ echo "[1] 基本の判定"
 new_workdir basic
 tsv "${W}/cases/a.tsv" "A01${T}ok${T}NML${T}count=1" "A02${T}err${T}ERR${T}count=0"
 out="$(cd "$W" && bash run_tests.sh 2>&1)"; rc=$?
-check "全件 良 のとき終了コード 0" "$([ "$rc" -eq 0 ]; echo $?)"
+check_rc "全件 良 のとき終了コード 0" "$rc" 0
 check "良=2 否=0 と表示する" "$(printf '%s' "$out" | grep -q '良=2 否=0'; echo $?)"
-check "summary.html を作る" "$([ -f "$(ls -1d "${W}"/generated/evidence/*/ | tail -n 1)summary.html" ]; echo $?)"
+check_cond "summary.html を作る" test -f "$(ls -1d "${W}"/generated/evidence/*/ | tail -n 1)summary.html"
 
 # --- 2. #44-1: ドライバが標準入力を読んでも後続のケースが飛ばされない ----
 echo "[2] 標準入力（Issue #44 の 1）"
@@ -111,7 +118,7 @@ echo "[3] ID 重複（Issue #44 の 2）"
 new_workdir dup
 tsv "${W}/cases/a.tsv" "D01${T}ok${T}NML${T}count=1" "D01${T}err${T}ERR${T}count=0"
 out="$(cd "$W" && bash run_tests.sh 2>&1)"; rc=$?
-check "重複した行は 否 にして終了コード 1" "$([ "$rc" -eq 1 ]; echo $?)"
+check_rc "重複した行は 否 にして終了コード 1" "$rc" 1
 check "詳細に「ID 重複」と出る" "$(printf '%s' "$out" | grep -q 'ID 重複'; echo $?)"
 evd="$(ls -1d "${W}"/generated/evidence/*/ | tail -n 1)"
 check "先のケースの証跡 D01.log が残る（IN_CASE=ok）" "$(contains "${evd}D01.log" 'IN_CASE=ok'; echo $?)"
@@ -125,10 +132,18 @@ new_workdir sametime
 tsv "${W}/cases/a.tsv" "E01${T}ok${T}NML${T}count=1"
 (cd "$W" && STUB_DATE=20260101_000000 PATH="${STUBBIN}:${PATH}" bash run_tests.sh >/dev/null 2>&1)
 (cd "$W" && STUB_DATE=20260101_000000 PATH="${STUBBIN}:${PATH}" bash run_tests.sh >/dev/null 2>&1)
-check "証跡のディレクトリが 2 つできる" "$([ -d "${W}/generated/evidence/20260101_000000" ] && [ -d "${W}/generated/evidence/20260101_000000_02" ]; echo $?)"
-check "結果ファイルが 2 つできる" "$([ -f "${W}/generated/result_20260101_000000.tsv" ] && [ -f "${W}/generated/result_20260101_000000_02.tsv" ]; echo $?)"
+if [ -d "${W}/generated/evidence/20260101_000000" ] && [ -d "${W}/generated/evidence/20260101_000000_02" ]; then
+  check "証跡のディレクトリが 2 つできる" 0
+else
+  check "証跡のディレクトリが 2 つできる" 1
+fi
+if [ -f "${W}/generated/result_20260101_000000.tsv" ] && [ -f "${W}/generated/result_20260101_000000_02.tsv" ]; then
+  check "結果ファイルが 2 つできる" 0
+else
+  check "結果ファイルが 2 つできる" 1
+fi
 check "1 回目の結果が消えていない" "$(contains "${W}/generated/result_20260101_000000.tsv" 'E01'; echo $?)"
-check "2 回目の summary.html も作る" "$([ -f "${W}/generated/evidence/20260101_000000_02/summary.html" ]; echo $?)"
+check_cond "2 回目の summary.html も作る" test -f "${W}/generated/evidence/20260101_000000_02/summary.html"
 
 # --- 5. #44-6: 時間切れ --------------------------------------
 echo "[5] 時間切れ（Issue #44 の 6）"
@@ -137,19 +152,19 @@ tsv "${W}/cases/a.tsv" "H01${T}hang${T}NML${T}count=1" "H02${T}ok${T}NML${T}coun
 start=$SECONDS
 out="$(cd "$W" && CASE_TIMEOUT=1 bash run_tests.sh 2>&1)"; rc=$?
 elapsed=$((SECONDS - start))
-check "時間切れのケースは 否（終了コード 1）" "$([ "$rc" -eq 1 ]; echo $?)"
+check_rc "時間切れのケースは 否（終了コード 1）" "$rc" 1
 check "詳細に「時間切れ」と出る" "$(printf '%s' "$out" | grep -q '時間切れ'; echo $?)"
 check "後続のケース H02 は実行される（良=1 否=1）" "$(printf '%s' "$out" | grep -q '良=1 否=1'; echo $?)"
-check "30 秒待たずに終わる（実測 ${elapsed} 秒）" "$([ "$elapsed" -lt 20 ]; echo $?)"
+check_cond "30 秒待たずに終わる（実測 ${elapsed} 秒）" test "$elapsed" -lt 20
 out="$(cd "$W" && CASE_TIMEOUT=abc bash run_tests.sh 2>&1)"; rc=$?
-check "CASE_TIMEOUT が数値でないときは終了コード 2" "$([ "$rc" -eq 2 ]; echo $?)"
+check_rc "CASE_TIMEOUT が数値でないときは終了コード 2" "$rc" 2
 
 # --- 6. --gdb の観測点の判定 ---------------------------------
 echo "[6] --gdb の観測点の判定"
 new_workdir gdb
 tsv "${W}/cases/a.tsv" "G01${T}ok${T}NML${T}count=1"
 out="$(cd "$W" && STUB_GDB_PROBE=1 PATH="${STUBBIN}:${PATH}" bash run_tests.sh --gdb 2>&1)"; rc=$?
-check "観測点の行があれば 良" "$([ "$rc" -eq 0 ]; echo $?)"
+check_rc "観測点の行があれば 良" "$rc" 0
 out="$(cd "$W" && STUB_GDB_PROBE=0 PATH="${STUBBIN}:${PATH}" bash run_tests.sh --gdb 2>&1)"; rc=$?
 check "観測点の行が無ければ 否" "$([ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '観測点(gdb_probe)で停止していない'; echo $?)"
 
