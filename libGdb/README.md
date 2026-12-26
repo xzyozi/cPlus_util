@@ -23,6 +23,8 @@ libGdb/
 ├── Makefile              # ビルド。出力は generated/
 ├── run_tests.sh          # ケース表を1ケースずつ別プロセスで実行し 良/否 を判定
 ├── make_summary.sh       # 1回の実行分の証跡をケースごとの一覧（summary.html）にまとめる
+├── check_probe_version.sh # 正本とコピー先の gdb_probe.hpp の版ずれを比較
+├── AGENTS.md             # エージェント向けの作業規則（短い規則＋手順書へのリンク）
 ├── cases/
 │   └── sample.tsv        # ケース表（S01〜S05）
 ├── libGdb/               # ライブラリ本体（ヘッダのみ）
@@ -36,7 +38,10 @@ libGdb/
 ヘッダのみのライブラリのため、`make lib`（`.a` の作成）はない。
 
 - **`gdb_probe.hpp`（正本）**: 持ってきて基本変更しないものとして扱う。変更が必要な
-  ときは、`libGdb/` の正本を直して `version` を上げ、各テストへコピーし直す。
+  ときは、`libGdb/` の正本を直す。**`version` は動作に影響する変更のときだけ上げる**
+  （コメントだけの変更では上げない）。履歴はヘッダ先頭のコメントに書く。
+  コピー先とのずれは `./check_probe_version.sh <コピー先のパス>` で確認する
+  （`0`=一致、`1`=差分あり、`2`=ファイルなし・引数不足。コメント・空行のみの差は区別して表示）。
   各テストは `libGdb` に依存せず、コピーしたファイルだけで独立して扱う。
 - **ドライバ（`main.cpp`）**: 標準出力に `IN_*=`（入力）、`RET=`、`VALUE=` を出す。
   `run_tests.sh` はこの出力でケースの合否を判定し、証跡にも使う。
@@ -88,6 +93,7 @@ make clean                              # generated/ を削除（証跡も消え
   `rbreak` の `Breakpoint N at ...` の行、`(gdb) p value` の行、終了時の `[Inferior 1 ...]` の行は載せない
   （ログ `<ID>.log` には残る）。
 - 過去の実行分は `./make_summary.sh generated/evidence/<実行日時>` で作り直せる。
+- **制約**: `summary.html` の観測点の列には、試験対象自身の標準出力が混ざることがある（ログ `<ID>.log` 上で GDB の表示と混在するため）。
 
 ### `--gdb` の出力例
 
@@ -203,10 +209,10 @@ run
 
 ## 新しいテストを作るとき
 
-詳細は [テストコード作成手順](docs/TEST_CREATION_GUIDE.md) を参照。
+詳細は [テストコード作成手順](docs/TEST_CREATION_GUIDE.md) と、エージェント向け規則 [AGENTS.md](AGENTS.md) を参照。
 
 1. 新しいディレクトリ（例: `sclXxxTest/`）を `libGdb` と同じ階層に作る。
-2. `libGdb/gdb_probe.hpp` をコピーする。
+2. `libGdb/gdb_probe.hpp` をコピーし、`./libGdb/check_probe_version.sh <コピー先のパス>` で正本との一致を確認する。
 3. `main.cpp`（ドライバ）、`Makefile`、`run_tests.sh`、`make_summary.sh`、`cases/*.tsv` を、この sample
    または `sclComBatTest` を雛形に用意する。実ライブラリにリンクするテストは、
    `sclComBatTest/Makefile` を雛形にする。`make_summary.sh` はログの形式だけに依存するので、

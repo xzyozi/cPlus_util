@@ -91,6 +91,7 @@ $(eval $(call LIB_TEST,libTokenizer,c++17,yes))
 libGdb: libGdb_runner
 libGdb_runner:
 	bash libGdb/run_tests_regression.sh
+	bash libGdb/check_probe_version_test.sh
 	bash libGdb/probe_build_check.sh
 
 # ---------------------------------------------------------------------------
