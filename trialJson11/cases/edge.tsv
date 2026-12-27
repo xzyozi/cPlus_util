@@ -1,0 +1,17 @@
+# trialJson11 異常系・境界・標準入力ケース表（タブ区切り・UTF-8・LF。# で始まる行はコメント）
+# 列: id	case	exp_ret	exp_value
+#   case      : main.cpp の case 名
+#   exp_ret   : NML / ERR
+#   exp_value : ドライバが出力する VALUE= の値。- = 照合しない
+#   E11 (stdin) は run_tests.sh 実行時に標準入力が /dev/null になるため空入力として ERR を期待する。
+E01	empty_input	ERR	type=null,err=unexpected end of input
+E02	broken_object	ERR	type=null,err=expected ':' in object, got '}' (125)
+E03	broken_array	ERR	type=null,err=expected ',' in list, got '2' (50)
+E04	trailing_garbage	ERR	type=null,err=unexpected trailing 'x' (120)
+E05	trailing_second_value	ERR	type=null,err=unexpected trailing '[' (91)
+E06	unterminated_string	ERR	type=null,err=unexpected end of input in string
+E07	leading_zero	ERR	type=null,err=leading 0s not permitted in numbers
+E08	invalid_escape	ERR	type=null,err=invalid escape character 'q' (113)
+E09	depth_exceeded	ERR	type=null,err=exceeded maximum nesting depth
+E10	comments_rejected_in_standard	ERR	type=null,err=expected value, got '/' (47)
+E11	stdin	ERR	type=null,err=unexpected end of input

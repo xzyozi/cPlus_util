@@ -1,0 +1,17 @@
+# trialJson11 正常系ケース表（タブ区切り・UTF-8・LF。# で始まる行はコメント）
+# 列: id	case	exp_ret	exp_value
+#   case      : main.cpp の case 名
+#   exp_ret   : NML / ERR
+#   exp_value : ドライバが出力する VALUE= の値。- = 照合しない
+B01	null	NML	type=null,dump=null
+B02	bool_true	NML	type=bool,dump=true
+B03	bool_false	NML	type=bool,dump=false
+B04	number_int	NML	type=number,dump=42
+B05	number_float	NML	type=number,dump=-3.25
+B06	string	NML	type=string,dump="hello\nworld"
+B07	array	NML	type=array,dump=[1, "two", true, null]
+B08	object	NML	type=object,dump={"a": 1, "b": "ok"}
+B09	nested	NML	type=object,dump={"items": [{"id": 1}, {"id": 2}], "meta": {"ok": true}}
+B10	empty_object	NML	type=object,dump={}
+B11	empty_array	NML	type=array,dump=[]
+B12	whitespace	NML	type=object,dump={"k": 1}
