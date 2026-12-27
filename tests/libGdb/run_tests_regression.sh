@@ -53,6 +53,7 @@ echo "IN_CASE=${case}"
 case "$case" in
   readstdin) read -r _unused ;;   # 標準入力を1行読む（ケース表を受け継ぐと、次の行が消える）
   hang)      sleep 30 ;;          # 時間切れの確認用
+  binary)    printf 'NOISE=\000\355\240\200\n' ;;  # NUL・非 UTF-8 バイトを含む出力
 esac
 if [ "$case" = "err" ]; then
   echo "RET=ERR"; echo "VALUE=count=0"
@@ -177,6 +178,14 @@ check_rc "見つからないケース表があるときは終了コード 2" "$r
 check "stderr に「ケース表が見つかりません」と出る" "$(printf '%s' "$out" | grep -q 'ケース表が見つかりません: cases/missing.tsv'; echo $?)"
 check "残りのケース表 a.tsv は実行される（良=1 否=0）" "$(printf '%s' "$out" | grep -q '良=1 否=0'; echo $?)"
 check "M01 が結果ファイルに残る" "$(contains "$(latest_result)" 'M01'; echo $?)"
+
+# --- 8. #75-2: NUL / 非 UTF-8 バイトを含む出力でも誤判定しない ----
+echo "[8] NUL / 非 UTF-8 バイトを含む出力の判定（Issue #75 の 2）"
+new_workdir binary
+tsv "${W}/cases/a.tsv" "N01${T}binary${T}NML${T}count=1"
+out="$(cd "$W" && STUB_GDB_PROBE=1 PATH="${STUBBIN}:${PATH}" bash run_tests.sh --gdb 2>&1)"; rc=$?
+check_rc "NUL / 非 UTF-8 を含んでも --gdb で 良（終了コード 0）" "$rc" 0
+check "良=1 否=0 と表示する" "$(printf '%s' "$out" | grep -q '良=1 否=0'; echo $?)"
 
 echo "----------------------------------------"
 if [ "$FAILED" -ne 0 ]; then

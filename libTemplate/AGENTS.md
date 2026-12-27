@@ -8,7 +8,7 @@
 | 区分 | ファイル | 扱い |
 | --- | --- | --- |
 | 作成・編集 | `libXxx/libXxx/*.hpp`, `*.cpp`, `main.cpp`, `Makefile`, `README.md`, `tests/libXxx/*_test.cpp` | コピー後に名称と実装を置き換える |
-| 追記のみ | `tests/Makefile`, `.github/workflows/ci.yml`（`sanitizer` ジョブ対象）, ルート `README.md`（ライブラリ一覧） | 新しい `libXxx` の 1 行／1 項目だけを足す |
+| 追記のみ | `tests/Makefile`（`TEST_LIBS` / `ASAN_LIBS` / `$(eval ...)`）, ルート `README.md`（ライブラリ一覧） | 新しい `libXxx` の 1 行／1 項目だけを足す |
 | 変更禁止 | `libTemplate/` 正本、`docs/LIBRARY_STRUCTURE.md`、`.github/scripts/*` | 規約自体を変える場合は別 Issue にする |
 | 管理外 | `libXxx/generated/`, `tests/generated/` | 直接編集・コミットしない |
 
@@ -24,7 +24,7 @@
 
 1. `libTemplate/` → `libXxx/`、`tests/libTemplate/` → `tests/libXxx/` をコピーする。
 2. ファイル名・ヘッダガード・名前空間・`Makefile` の `LIBNAME`・`README.md`（4 章の必須項目）を対象に合わせて書き換える。
-3. 公開 API と doctest（正常系・異常系・境界値）を実装し、`tests/Makefile`・`ci.yml`（`sanitizer`）・ルート `README.md` へ登録する。
+3. 公開 API と doctest（正常系・異常系・境界値）を実装し、`tests/Makefile`（`TEST_LIBS`・`ASAN_LIBS`・`$(eval ...)`）・ルート `README.md` へ登録する。
 4. 下記「完了条件」をすべて満たして PR を作成する。
 
 ## 4. 禁止事項
@@ -38,6 +38,6 @@
 
 - `make -C libXxx clean && make -C libXxx` が警告ゼロで成功すること。
 - `make -C tests libXxx` が全件成功すること。
-- ASan + UBSan ビルド（`make -C tests CXX="g++ -fsanitize=address,undefined -fno-omit-frame-pointer" libXxx`）がエラー・リークなしで成功すること。
+- ASan + UBSan ビルド（`make -C tests asan-libXxx`）がエラー・リークなしで成功すること（ライブラリ側 `.a` とテスト側生成物をクリーン再ビルドして偽陽性を防ぐ）。
 - 対象本体 `libXxx/libXxx/*.cpp` の行カバレッジ（C0）が **80% 程度** を目安に確保できていること（厳密な不合格ゲートではない。未到達箇所がある場合は理由を残す）。
 - `python3 .github/scripts/validate_docs.py libXxx` がエラー 0 件であること。

@@ -387,3 +387,26 @@ TEST_CASE("InputLog: display は行末に項目名（空なら -）を出力す�
     CHECK(contains(text, "状態: ok | 項目: 終了\n"));
     CHECK(contains(text, "状態: invalid | 項目: -\n"));
 }
+
+TEST_CASE("Navigator: Action 内で親 Menu へ項目追加して vector が再確保されても安全に完了する") {
+    Menu root("Main");
+    bool ran = false;
+    root.add(MenuItem::actionItem("Grow", [&root, &ran](ActionContext& ctx) {
+        ran = true;
+        // vector<MenuItem> の再確保を確実に起こす
+        for (int i = 0; i < 64; ++i) {
+            root.add(MenuItem::actionItem("Added", &noop));
+        }
+        ctx.out << "grew\n";
+    }));
+
+    Session s("1\n0\n");
+    s.nav.run(root);
+
+    CHECK(ran);
+    CHECK(contains(s.out.str(), "grew"));
+    CHECK(root.items().size() == 65u);
+    REQUIRE(s.nav.logs().size() == 2u);
+    CHECK(s.nav.logs()[0].status == "ok");
+    CHECK(s.nav.logs()[0].label == "Grow");
+}
