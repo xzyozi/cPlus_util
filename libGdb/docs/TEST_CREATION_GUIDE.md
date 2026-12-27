@@ -239,14 +239,18 @@ make
   - 境界値（空・0・上限・オーバーフロー・不正エスケープなど）
   - モード切替・オプション分岐
   - 範囲外アクセス・未定義キー・エラー応答
-- `gcov` で計測する場合の例（普段の `--gdb` 用ビルドには混ぜず、計測時のみ `--coverage` を付ける）:
+- `gcov` で計測する場合の例（普段の `--gdb` 用ビルドには混ぜず、計測時のみ `--coverage` を付ける。**リンク時にも `--coverage` を渡す** 必要があるため、雛形 `Makefile` のリンク行に `$(CXXFLAGS)` や `$(LDFLAGS)` がない場合は調整する）:
 
 ```bash
 make clean
 make CXXFLAGS='-g3 -O0 -std=c++11 -Wall -Wextra -Wconversion -I . --coverage'
 ./run_tests.sh
 gcov generated/obj/<target>.gcno
+# ヘッダ内のインライン関数やテンプレートも確認する場合は、ドライバ側（main.gcno）も実行する
+# 計測後はディレクトリ直下にできた *.gcov を掃除し、make clean && make で通常ビルドへ戻す
 ```
+
+- 対象本体に非 UTF-8 出力が出るケース（孤立サロゲート等）がある場合、TSV の `exp_value` を `-` にするかドライバ側で 16 進表記にする（`make_summary.sh` 内の `grep` が `binary file matches` と出す場合がある）。
 
 ## 7. 完了チェックリスト
 
