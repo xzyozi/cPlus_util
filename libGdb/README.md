@@ -10,7 +10,8 @@ GDB を使った C++ 単体検証で、エビデンス（証跡）を楽に採�
 
 ## 実行環境
 
-- Linux + g++ + gdb（**PostgreSQL は不要**、業務ライブラリにも依存しない）
+- Linux + g++ + gdb + bash 4+（**PostgreSQL は不要**、業務ライブラリにも依存しない）
+  - `run_tests.sh` は `declare -A` を使用するため bash 4+ が必要（macOS 標準の bash 3.2 では動かない）。
 
 ## ディレクトリ構成
 
@@ -66,7 +67,9 @@ make clean                              # generated/ を削除（証跡も消え
 - 判定は `良` / `否` の2種類。`--gdb` 時は、観測点（`gdb_probe`）で1回も止まらなかったケースも `否` にする
   （`rbreak` が張れない、最適化で観測点が消えた等で、証跡が空のまま `良` にしないため）。
 - 終了コード: 0=全件 良 / 1=否あり / 2=準備不備（実行ファイルなし、`--gdb` で gdb なし、
-  `--filter` に一致するケースが0件 等）。
+  `--filter` に一致するケースが0件、見つからないケース表あり 等）。
+- 複数のケース表を指定した際、途中で見つからないケース表があっても stderr にエラーを出して
+  残りのケース表を最後まで実行し、結果ファイルと `summary.html` を出力した後に終了コード `2` を返す。
 - `generated/result_<日時>.tsv` に判定の一覧を保存する。列数が不正な行も `否` として記録する。
 - ケース ID は、全ケース表を通して一意にする。同じ ID の行は実行せず `否`（`ID 重複`）にする
   （証跡 `<ID>.log` が上書きされて、先のケースの証跡が失われるため）。
@@ -212,12 +215,12 @@ run
 詳細は [テストコード作成手順](docs/TEST_CREATION_GUIDE.md) と、エージェント向け規則 [AGENTS.md](AGENTS.md) を参照。
 
 1. 新しいディレクトリ（例: `sclXxxTest/`）を `libGdb` と同じ階層に作る。
-2. `libGdb/gdb_probe.hpp` をコピーし、`./libGdb/check_probe_version.sh <コピー先のパス>` で正本との一致を確認する。
+2. `libGdb/gdb_probe.hpp` を `<新しいディレクトリ>/libGdb/gdb_probe.hpp` へコピーし、リポジトリルートから `./libGdb/check_probe_version.sh <コピー先のパス>`（新しいディレクトリからなら `../libGdb/check_probe_version.sh`）で正本との一致を確認する。
 3. `main.cpp`（ドライバ）、`Makefile`、`run_tests.sh`、`make_summary.sh`、`cases/*.tsv` を、この sample
    または `sclComBatTest` を雛形に用意する。実ライブラリにリンクするテストは、
    `sclComBatTest/Makefile` を雛形にする。`make_summary.sh` はログの形式だけに依存するので、
-   そのままコピーして使える。
-4. コピーした `run_tests.sh` と `make_summary.sh` には実行権限を付ける（`chmod +x`）。
+   そのままコピーして使える（HTML タイトルの固定表記もそのまま維持してよい）。
+4. コピーした `run_tests.sh` と `make_summary.sh` には実行権限を保つ（`cp -p` または `chmod +x`）。
 
 ## 補足
 
