@@ -168,6 +168,16 @@ check_rc "観測点の行があれば 良" "$rc" 0
 out="$(cd "$W" && STUB_GDB_PROBE=0 PATH="${STUBBIN}:${PATH}" bash run_tests.sh --gdb 2>&1)"; rc=$?
 check "観測点の行が無ければ 否" "$([ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '観測点(gdb_probe)で停止していない'; echo $?)"
 
+# --- 7. #40-1 / #65: 見つからないケース表があっても残りを実行する ----
+echo "[7] ケース表が見つからないときの継続実行（Issue #65）"
+new_workdir missing
+tsv "${W}/cases/a.tsv" "M01${T}ok${T}NML${T}count=1"
+out="$(cd "$W" && bash run_tests.sh cases/missing.tsv cases/a.tsv 2>&1)"; rc=$?
+check_rc "見つからないケース表があるときは終了コード 2" "$rc" 2
+check "stderr に「ケース表が見つかりません」と出る" "$(printf '%s' "$out" | grep -q 'ケース表が見つかりません: cases/missing.tsv'; echo $?)"
+check "残りのケース表 a.tsv は実行される（良=1 否=0）" "$(printf '%s' "$out" | grep -q '良=1 否=0'; echo $?)"
+check "M01 が結果ファイルに残る" "$(contains "$(latest_result)" 'M01'; echo $?)"
+
 echo "----------------------------------------"
 if [ "$FAILED" -ne 0 ]; then
   echo "run_tests.sh の回帰テスト: ${CHECKED} 件中 ${FAILED} 件が失敗"

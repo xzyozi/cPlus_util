@@ -153,6 +153,7 @@ fi
 
 PASS=0
 FAIL=0
+MISSING_CASE_FILES=0
 declare -A SEEN_IDS=()   # 実行済みのケース ID（複数のケース表をまたいで重複を検出する）
 
 # <empty> を空文字へ変換する
@@ -241,7 +242,11 @@ record_result() {
 }
 
 for cf in "${CASE_FILES[@]}"; do
-  [ -f "$cf" ] || { echo "ケース表が見つかりません: $cf" >&2; exit 2; }
+  if [ ! -f "$cf" ]; then
+    echo "ケース表が見つかりません: $cf" >&2
+    MISSING_CASE_FILES=$((MISSING_CASE_FILES + 1))
+    continue
+  fi
   echo "===== $cf ====="
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%$'\r'}"
@@ -273,6 +278,10 @@ echo "-----------------------------------------"
 echo "良=${PASS} 否=${FAIL}  結果: ${RESULT_FILE}  証跡: ${EVIDENCE_DIR}/"
 if [ -f "${SCRIPT_DIR}/make_summary.sh" ]; then
   bash "${SCRIPT_DIR}/make_summary.sh" "$EVIDENCE_DIR" || echo "一覧（summary.html）を作れませんでした" >&2
+fi
+if [ "$MISSING_CASE_FILES" -gt 0 ]; then
+  echo "見つからなかったケース表が ${MISSING_CASE_FILES} 件あります" >&2
+  exit 2
 fi
 if [ $((PASS + FAIL)) -eq 0 ]; then
   echo "実行したケースがありません（--filter '${FILTER}' とケース表を確認してください）" >&2
