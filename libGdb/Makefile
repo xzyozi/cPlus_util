@@ -36,7 +36,7 @@ all: $(TARGET)
 
 $(TARGET): $(APP_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) -o $@ $(APP_OBJS)
+	$(CXX) $(CXXFLAGS) -o $@ $(APP_OBJS)
 
 $(OBJDIR)/%.o: %.cpp $(HDRS)
 	@mkdir -p $(dir $@)

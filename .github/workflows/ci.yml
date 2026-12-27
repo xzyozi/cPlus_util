@@ -34,6 +34,24 @@ jobs:
           echo "Checking: ${scripts[*]}"
           shellcheck -S warning "${scripts[@]}"
 
+  sanitizer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Run module tests with ASan and UBSan
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          make -C tests clean
+          make -C tests CXX="g++ -fsanitize=address,undefined -fno-omit-frame-pointer" libArgs libConf libMenu libTokenizer
+
   ci:
     runs-on: ubuntu-latest
     # テストが止まっても、GitHub Actions の既定（6時間）まで待たない
