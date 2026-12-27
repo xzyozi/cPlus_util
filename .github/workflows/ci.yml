@@ -50,7 +50,7 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: |
           make -C tests clean
-          make -C tests CXX="g++ -fsanitize=address,undefined -fno-omit-frame-pointer" libArgs libConf libMenu libTokenizer
+          make -C tests CXX="g++ -fsanitize=address,undefined -fno-omit-frame-pointer" libArgs libConf libMenu libTemplate libTokenizer
 
   ci:
     runs-on: ubuntu-latest
