@@ -1,0 +1,28 @@
+# trialJson11 境界・エスケープ・Unicode・数値・深さ・コメント異常ケース表（タブ区切り・UTF-8・LF）
+# 列: id	case	exp_ret	exp_value
+E01	edge_escapes_roundtrip	NML	type=STRING,dump="\b\f\n\r\t\"\\/"
+E02	edge_unicode_bmp	NML	type=STRING,dump="AéあJ"
+E03	edge_surrogate_pair	NML	type=STRING,dump="😀"
+E04	edge_lone_high_surrogate	NML	-
+E05	edge_dump_ctrl_and_sep	NML	dump="\u0001\u2028\u2029Z"
+E06	edge_str_eof	ERR	err=unexpected end of input in string
+E07	edge_str_eof_after_bs	ERR	err=unexpected end of input in string
+E08	edge_str_unescaped_ctrl	ERR	err=unescaped (1) in string
+E09	edge_str_bad_escape	ERR	err=invalid escape character 'x' (120)
+E10	edge_str_short_u	ERR	err=bad \u escape: 12"
+E11	edge_str_bad_u_hex	ERR	err=bad \u escape: 12g4
+E12	edge_num_zero_neg	NML	dump=[0, 0, -42, -0.5]
+E13	edge_num_large_int	NML	type=NUMBER,dump=1234567890123456
+E14	edge_num_exp	NML	dump=[100000, 100, 2500, 0.050000000000000003]
+E15	edge_num_leading_zero	ERR	err=leading 0s not permitted in numbers
+E16	edge_num_invalid_minus	ERR	err=invalid 'a' (97) in number
+E17	edge_num_bad_fraction	ERR	err=at least one digit required in fractional part
+E18	edge_num_bad_exponent	ERR	err=at least one digit required in exponent
+E19	edge_depth_ok	NML	ok=true,len=401
+E20	edge_depth_exceed	ERR	err=exceeded maximum nesting depth
+E21	edge_parse_cstr_null	ERR	err=null input
+E22	edge_parse_cstr_valid	NML	type=OBJECT,dump={"c": 1}
+E23	edge_comment_eof_slash	ERR	err=unexpected end of input after start of comment
+E24	edge_comment_block_short	ERR	err=unexpected end of input inside multi-line comment
+E25	edge_comment_block_unterm	ERR	err=unexpected end of input inside multi-line comment
+E26	edge_comment_malformed	ERR	err=malformed comment

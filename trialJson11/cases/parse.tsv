@@ -1,0 +1,36 @@
+# trialJson11 基本パース・コメント・parse_multi・標準入力ケース表（タブ区切り・UTF-8・LF）
+# 列: id	case	exp_ret	exp_value
+P01	parse_null	NML	type=NUL,dump=null
+P02	parse_true	NML	type=BOOL,dump=true
+P03	parse_false	NML	type=BOOL,dump=false
+P04	parse_int	NML	type=NUMBER,dump=42
+P05	parse_double	NML	type=NUMBER,dump=3.1400000000000001
+P06	parse_string	NML	type=STRING,dump="hello json11"
+P07	parse_array_empty	NML	type=ARRAY,dump=[]
+P08	parse_array_multi	NML	type=ARRAY,dump=[1, "two", true, null, [3]]
+P09	parse_object_empty	NML	type=OBJECT,dump={}
+P10	parse_object_multi	NML	type=OBJECT,dump={"a": 1, "b": [true, false]}
+P11	parse_comment_inline	NML	type=OBJECT,dump={"k": 123}
+P12	parse_comment_block	NML	type=OBJECT,dump={"k": "v"}
+P13	parse_comment_std_reject	ERR	err=expected value, got '/' (47)
+P14	parse_multi_basic	NML	count=4,items=[1|2|{"a": true}|[3, 4]],stop=20
+P15	parse_multi_no_stop	NML	count=3,items=[true|false|null]
+P16	parse_multi_partial_err	ERR	count=3,stop=6,err=expected value, got 'i' (105)
+P17	parse_multi_comment_err	ERR	count=1,stop=0,err=unexpected end of input inside multi-line comment
+P18	parse_multi_empty	NML	count=0,items=[],stop=0
+P19	parse_empty	ERR	err=unexpected end of input
+P20	parse_whitespace_only	ERR	err=unexpected end of input
+P21	parse_trailing_garbage	ERR	err=unexpected trailing 'a' (97)
+P22	parse_trailing_comment_err	ERR	err=unexpected end of input inside multi-line comment
+P23	parse_obj_missing_quote	ERR	err=expected '"' in object, got '1' (49)
+P24	parse_obj_bad_key	ERR	err=invalid escape character 'x' (120)
+P25	parse_obj_missing_colon	ERR	err=expected ':' in object, got '1' (49)
+P26	parse_obj_bad_value	ERR	err=expected value, got '}' (125)
+P27	parse_obj_missing_comma	ERR	err=expected ',' in object, got '"' (34)
+P28	parse_arr_bad_elem	ERR	err=expected value, got '}' (125)
+P29	parse_arr_missing_comma	ERR	err=expected ',' in list, got '2' (50)
+P30	parse_bad_true	ERR	err=parse error: expected true, got truX
+P31	parse_bad_false	ERR	err=parse error: expected false, got fals
+P32	parse_bad_null	ERR	err=parse error: expected null, got nul
+P33	parse_unexpected_char	ERR	err=expected value, got '@' (64)
+P34	parse_stdin	ERR	err=unexpected end of input

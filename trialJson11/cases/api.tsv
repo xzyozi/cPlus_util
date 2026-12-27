@@ -1,0 +1,13 @@
+# trialJson11 公開API（構築・取得・添字・比較・has_shape）ケース表（タブ区切り・UTF-8・LF）
+# 列: id	case	exp_ret	exp_value
+A01	api_ctors_basic	NML	dump=[null, null, true, false, 7, 2.5, "copy_s", "moved_s", "cstr", [1, 2], [3, 4], {"k": "v"}, {"m": 9}]
+A02	api_ctors_implicit	NML	dump={"custom": {"x": 3, "y": 4}, "map": {"a": 10}, "vec": [5, 6]}
+A03	api_nonfinite	NML	dump=[null, null, null]
+A04	api_accessors_valid	NML	flags=true,int=42,dint=3,str=abc,arr=2,obj=1
+A05	api_accessors_defaults	NML	defaults_ok=true
+A06	api_index_ops	NML	in_arr=second,oob_null=true,found=99,miss_null=true
+A07	api_comparisons	NML	cmp_ok=true
+A08	api_has_shape_ok	NML	shape=true
+A09	api_has_shape_not_obj	ERR	err=expected JSON object, got [1, 2]
+A10	api_has_shape_missing	ERR	err=bad type for name in {"id": 1}
+A11	api_has_shape_wrong_type	ERR	err=bad type for id in {"id": "not_a_number"}
