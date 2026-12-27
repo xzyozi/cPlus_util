@@ -17,7 +17,7 @@
 CXX = g++
 
 # 観測点関数を確実に残すため -O0（-finline-functions は付けない）
-CXXFLAGS = -g3 -O0 -std=c++11 -Wall -Wextra -Wconversion -I .
+CXXFLAGS = -g3 -O0 -std=c++11 -Wall -Wextra -Wconversion -I . -include cstdint
 
 LIBNAME = trialJson11
 GENDIR  = generated
