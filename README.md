@@ -36,7 +36,7 @@ bash libArgs/run_tests.sh # サンプルのテスト（run_tests.sh があるラ
 make -C libArgs clean     # generated/ を削除
 make -C tests             # モジュールテスト（doctest）を全ライブラリ分作って実行する
 make -C tests libArgs     # libArgs のモジュールテストだけを実行する
-bash .github/ci.sh        # CI と同じ手順で全ライブラリをビルド・テストする
+bash .github/ci.sh        # CI と同じ手順で lib*/ を順にビルド・テストし、最後に tests/ を実行する
 ```
 
 テストは2種類ある。
@@ -48,4 +48,5 @@ bash .github/ci.sh        # CI と同じ手順で全ライブラリをビルド�
 
 詳細は [ライブラリ構成ルール](docs/LIBRARY_STRUCTURE.md) の5章を参照。
 
-実行環境は Linux（g++ + GNU make + bash）。libGdb の `--gdb` テストには gdb が必要。
+実行環境は Linux（g++ + GNU make + bash 4+）。libGdb の `--gdb` テストには gdb が必要。
+CI（GitHub Actions）では `push` / `pull_request` でビルド・テストに加え、`shellcheck` と失敗時証跡の Artifact 保存も実行する。

@@ -4,9 +4,9 @@ document_type: "development_standard"
 document_role: "normative"
 ssot_scope: "library_layout"
 status: "draft"
-version: "1.2"
+version: "1.3"
 created_at: "2026-12-03"
-updated_at: "2026-12-04"
+updated_at: "2026-12-27"
 author: "Kiro"
 owner: "cPlus_util 管理者"
 purpose: "リポジトリ直下の各ライブラリのディレクトリ構成、ビルド、生成物、取り込み方法を統一する"
@@ -116,8 +116,10 @@ libXxx/
 サンプルのテストはサンプルに付属するものなので、ライブラリのディレクトリに置いてよい。
 ライブラリ本体の動作の保証は、モジュールテストで行う。
 
-CI（`.github/ci.sh`）は、直下の `Makefile` を持つディレクトリを順に処理し、`make` の後に
-`run_tests.sh` があれば実行する。`tests/` も `Makefile` を持つため、この処理の対象になる。
+CI（`.github/ci.sh`）は、直下の `Makefile` を持つ `lib*/` ディレクトリを順に処理し、`make` の後に
+`run_tests.sh` があれば実行した上で、最後に `tests/` を実行する。
+GitHub Actions の `ci.yml` では `shellcheck -S warning` によるシェルスクリプト検査と、失敗時証跡の
+Artifact 保存（`if: failure()`）も行う。
 
 ### 5.1 モジュールテスト（tests/）
 
@@ -158,6 +160,7 @@ libArgs と libGdb が使っている。`run_tests.sh` は次を守る。
 - gdb を使う場合は `--gdb` オプションで切り替える（CI は gdb があれば `--gdb` を付けて呼ぶ。
   GitHub Actions では gdb を入れてから実行するので、`--gdb` まで検証される）。
 - `run_tests.sh` には実行権限を付けて登録する（`git update-index --chmod=+x`）。
+- 連想配列（`declare -A`）を使う場合は `bash 4+` を前提とし、README に明記する（macOS 標準の bash 3.2 では動かない）。
 
 ## 6. Git 管理
 
@@ -201,6 +204,6 @@ libArgs と libGdb が使っている。`run_tests.sh` は次を守る。
 
 - 版の付け方（リポジトリ全体のタグか、ライブラリごとのタグか）と、利用側での版の固定方法
   （`git submodule` / `git subtree` / コピー）。
-- 名前空間の規則。現状は `args`、`cui` / `util`、`SampleTarget` があり、`libConf` の
+- 名前空間の規則。現状は `args`、`cui`（`libMenu`）、`util`（`libTokenizer`）、`SampleTarget` があり、`libConf` の
   `ConfigManager` は名前空間を持たない。
 - リポジトリ全体で揃える C++ 標準の下限（現状は C++11 と C++17 が混在する）。
