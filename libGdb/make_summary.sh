@@ -95,10 +95,10 @@ HTMLEOF
     log="${EVIDENCE_DIR}/${id}.log"
     inputs="" ret="" value="" probes="（ログなし）"
     if [ -f "$log" ]; then
-      inputs="$(grep '^IN_' "$log" | join_lines)"
-      ret="$(grep -m1 '^RET=' "$log" | sed 's/^RET=//' | join_lines)"
-      value="$(grep -m1 '^VALUE=' "$log" | sed 's/^VALUE=//' | join_lines)"
-      if grep -q '^\[GDB\] === probe: ' "$log"; then
+      inputs="$(grep -a '^IN_' "$log" | join_lines)"
+      ret="$(grep -a -m1 '^RET=' "$log" | sed 's/^RET=//' | join_lines)"
+      value="$(grep -a -m1 '^VALUE=' "$log" | sed 's/^VALUE=//' | join_lines)"
+      if grep -a -q '^\[GDB\] === probe: ' "$log"; then
         probes="$(gdb_part "$log" | join_lines)"
       else
         probes="（--gdb なしの実行）"
