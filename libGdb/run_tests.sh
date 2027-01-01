@@ -189,16 +189,16 @@ run_limited() {
 run_case() {
   local id="$1" exp_ret="$2" exp_val="$3"
   shift 3
-  local out ret value rc detail="" ok=1 timed_out=0
+  local log_file="${EVIDENCE_DIR}/${id}.log"
+  local ret value rc detail="" ok=1 timed_out=0
 
+  # コマンド置換を使うと NUL バイトが欠落するため、証跡ログへ直接リダイレクトする
   if [ "$USE_GDB" = "1" ]; then
-    run_limited gdb -q -batch -x "$GDB_SCRIPT" --args "$BIN" "$@" > "${EVIDENCE_DIR}/${id}.log" 2>&1
+    run_limited gdb -q -batch -x "$GDB_SCRIPT" --args "$BIN" "$@" > "$log_file" 2>&1
     rc=$?
-    out="$(cat "${EVIDENCE_DIR}/${id}.log")"
   else
-    out="$(run_limited "$BIN" "$@" 2>&1)"
+    run_limited "$BIN" "$@" > "$log_file" 2>&1
     rc=$?
-    printf '%s\n' "$out" > "${EVIDENCE_DIR}/${id}.log"
   fi
 
   if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
@@ -206,8 +206,9 @@ run_case() {
     ok=0; detail="${detail}時間切れ(${CASE_TIMEOUT}秒); "
   fi
 
-  ret="$(printf '%s\n' "$out" | grep -m1 '^RET=' | sed 's/^RET=//')"
-  value="$(printf '%s\n' "$out" | grep -m1 '^VALUE=' | sed 's/^VALUE=//')"
+  # 非 UTF-8 / NUL を含む出力でもバイナリ扱いさせないため -a でログファイルを直接参照する
+  ret="$(grep -a -m1 '^RET=' "$log_file" | sed 's/^RET=//')"
+  value="$(grep -a -m1 '^VALUE=' "$log_file" | sed 's/^VALUE=//')"
 
   # 時間切れのときは、途中までの出力と期待値の食い違いを並べない（原因は時間切れ）
   if [ "$timed_out" = "0" ]; then
@@ -218,7 +219,7 @@ run_case() {
       ok=0; detail="${detail}出力値 期待[${exp_val}] 実際[${value}]; "
     fi
     # rbreak が張れない・最適化で観測点が消えた等で、証跡が空のまま「良」にしない
-    if [ "$USE_GDB" = "1" ] && ! printf '%s\n' "$out" | grep -q '^\[GDB\] === probe: '; then
+    if [ "$USE_GDB" = "1" ] && ! grep -a -q '^\[GDB\] === probe: ' "$log_file"; then
       ok=0; detail="${detail}観測点(gdb_probe)で停止していない; "
     fi
   fi

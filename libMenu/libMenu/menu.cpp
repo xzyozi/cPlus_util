@@ -277,8 +277,10 @@ void Navigator::run(const Menu& root) {
                             std::chrono::system_clock::now(), path, raw, n, status, label});
                     },
                 };
+                // Action 内で親 Menu へ add() されて vector が再確保されても安全なようコピーして呼ぶ
+                const Action action = item.action();
                 try {
-                    if (item.action()) item.action()(ctx);
+                    if (action) action(ctx);
                     log_.record(makeLog(lastRawInput_, n, "ok", label));
                 } catch (const std::exception& e) {
                     out_ << "[!] 例外: " << e.what() << "\n";

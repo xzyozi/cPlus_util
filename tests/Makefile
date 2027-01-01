@@ -32,8 +32,10 @@ COMMON_FLAGS = -Wall -Wextra -Wconversion -g -O0 -isystem $(DOCTEST_DIR)
 GENDIR = generated
 OBJDIR = $(GENDIR)/obj
 
-# テスト対象のライブラリ。追加するときは、ここと下の $(eval ...) に1行ずつ足す
+# テスト対象のライブラリ。追加するときは、ここ・ASAN_LIBS・下の $(eval ...) に1行ずつ足す
 TEST_LIBS = libArgs libConf libGdb libMenu libTemplate libTokenizer
+ASAN_LIBS = libArgs libConf libMenu libTemplate libTokenizer
+ASAN_CXX  = g++ -fsanitize=address,undefined -fno-omit-frame-pointer
 
 all: test
 
@@ -103,12 +105,23 @@ $(DOCTEST_HDR):
 	@echo "リポジトリのルートで git submodule update --init を実行してください" >&2
 	@exit 1
 
+# サニタイザ（ASan + UBSan）実行時は、ライブラリ側 .a とテスト側生成物を必ずクリーン再ビルドする
+asan-%:
+	$(MAKE) -C ../$* clean
+	rm -rf $(OBJDIR)/$* $(GENDIR)/$*Test
+	$(MAKE) CXX="$(ASAN_CXX)" $*
+
+asan:
+	@for lib in $(ASAN_LIBS); do \
+		$(MAKE) asan-$$lib || exit 1; \
+	done
+
 # 生成物（obj・テストの実行ファイル）を削除する。ライブラリ側の generated/ は削除しない
 clean:
 	@rm -rf $(GENDIR)
 
 FORCE:
 
-.PHONY: all test $(TEST_LIBS) libGdb_runner clean FORCE
+.PHONY: all test $(TEST_LIBS) libGdb_runner asan clean FORCE
 
 ##################################### EOF ######################################
