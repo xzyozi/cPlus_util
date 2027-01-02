@@ -89,7 +89,7 @@ libXxx/
 
 ### 3.4 雛形
 
-`libArgs/Makefile` を雛形にする。ヘッダのみのライブラリは `libGdb/Makefile` を雛形にする。
+`libTemplate/Makefile` を雛形にする。ヘッダのみのライブラリは `libGdb/Makefile` を雛形にする。
 
 ## 4. README
 
@@ -193,7 +193,8 @@ libArgs と libGdb が使っている。`run_tests.sh` は次を守る。
 - [ ] `Makefile` が `all` / `lib` / `clean` を持ち、生成物を `generated/` だけに出力する
 - [ ] ソースの include が `#include "libXxx/xxx.hpp"` の形になっている
 - [ ] README に4章の項目（特に対応する C++ 標準）を書いた
-- [ ] `tests/libXxx/` にモジュールテストを置き、`tests/Makefile` に追加した（5.1）
+- [ ] `tests/libXxx/` にモジュールテストを置き、`tests/Makefile`（`TEST_LIBS` / `ASAN_LIBS` / `$(eval ...)`）に追加した（5.1）
+- [ ] エージェント向け作業規則が必要な場合は `libXxx/AGENTS.md` を用意した（`libTemplate/AGENTS.md` を参照）
 - [ ] `run_tests.sh` を置く場合、5.2 の約束を守っている
 - [ ] ルートの README のライブラリ一覧に追加した
 - [ ] `generated/` の生成物をコミット対象にしていない

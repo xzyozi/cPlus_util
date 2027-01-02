@@ -3,9 +3,9 @@
 #                  構成ルールは docs/LIBRARY_STRUCTURE.md を参照
 #
 #   libMenu/
-#   ├── libMenu/menu.*, menuItem.*, tokenizer.*  … ライブラリ本体
-#   ├── main.cpp                                 … デモ
-#   └── generated/                               … obj・.a・実行ファイル（make clean で削除）
+#   ├── libMenu/menu.*, menuItem.*  … ライブラリ本体
+#   ├── main.cpp                      … デモ
+#   └── generated/                    … obj・.a・実行ファイル（make clean で削除）
 #
 # 例:
 #   make          # generated/libMenu.a と generated/libMenuSample を作る
@@ -40,7 +40,7 @@ $(LIBRARY): $(LIB_OBJS)
 
 $(TARGET): $(APP_OBJS) $(LIBRARY)
 	@mkdir -p $(dir $@)
-	$(CXX) -o $@ $(APP_OBJS) $(LIBRARY)
+	$(CXX) $(CXXFLAGS) -o $@ $(APP_OBJS) $(LIBRARY)
 
 $(OBJDIR)/%.o: %.cpp $(HDRS)
 	@mkdir -p $(dir $@)

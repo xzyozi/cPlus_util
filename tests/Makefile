@@ -92,6 +92,8 @@ $(eval $(call LIB_TEST,libTokenizer,c++17,yes))
 #   run_tests_regression.sh … bash。ドライバと gdb をスタブにするので g++・gdb は不要
 #   probe_build_check.sh    … g++ と nm が必要（gdb があれば gdb での確認も行う）
 libGdb: libGdb_runner
+libGdb_unit: $(libGdb_BIN)
+	./$(libGdb_BIN)
 libGdb_runner:
 	bash libGdb/run_tests_regression.sh
 	bash libGdb/check_probe_version_test.sh
@@ -106,6 +108,10 @@ $(DOCTEST_HDR):
 	@exit 1
 
 # サニタイザ（ASan + UBSan）実行時は、ライブラリ側 .a とテスト側生成物を必ずクリーン再ビルドする
+asan-libGdb:
+	rm -rf $(OBJDIR)/libGdb $(GENDIR)/libGdbTest
+	$(MAKE) CXX="$(ASAN_CXX)" libGdb_unit
+
 asan-%:
 	$(MAKE) -C ../$* clean
 	rm -rf $(OBJDIR)/$* $(GENDIR)/$*Test
@@ -115,6 +121,7 @@ asan:
 	@for lib in $(ASAN_LIBS); do \
 		$(MAKE) asan-$$lib || exit 1; \
 	done
+	$(MAKE) asan-libGdb
 
 # 生成物（obj・テストの実行ファイル）を削除する。ライブラリ側の generated/ は削除しない
 clean:
@@ -122,6 +129,6 @@ clean:
 
 FORCE:
 
-.PHONY: all test $(TEST_LIBS) libGdb_runner asan clean FORCE
+.PHONY: all test $(TEST_LIBS) libGdb_unit libGdb_runner asan asan-libGdb clean FORCE
 
 ##################################### EOF ######################################

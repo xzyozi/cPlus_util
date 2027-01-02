@@ -250,7 +250,7 @@ gcov generated/obj/<target>.gcno
 # 計測後はディレクトリ直下にできた *.gcov を掃除し、make clean && make で通常ビルドへ戻す
 ```
 
-- 対象本体に非 UTF-8 出力が出るケース（孤立サロゲート等）がある場合、TSV の `exp_value` を `-` にするかドライバ側で 16 進表記にする（`make_summary.sh` 内の `grep` が `binary file matches` と出す場合がある）。
+- 対象本体に非 UTF-8 出力が出るケース（孤立サロゲート等）がある場合、TSV の `exp_value` を `-` にするかドライバ側で 16 進表記にする（`run_tests.sh` / `make_summary.sh` は `grep -a` を使用するためバイナリ誤判定は避けられるが、Excel 貼り付け時の可読性のため推奨）。
 
 ## 7. 完了チェックリスト
 
