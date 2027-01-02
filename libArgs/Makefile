@@ -42,7 +42,7 @@ $(LIBRARY): $(LIB_OBJS)
 
 $(TARGET): $(APP_OBJS) $(LIBRARY)
 	@mkdir -p $(dir $@)
-	$(CXX) -o $@ $(APP_OBJS) $(LIBRARY)
+	$(CXX) $(CXXFLAGS) -o $@ $(APP_OBJS) $(LIBRARY)
 
 $(OBJDIR)/%.o: %.cpp $(HDRS)
 	@mkdir -p $(dir $@)
