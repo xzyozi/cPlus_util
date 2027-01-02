@@ -1,5 +1,9 @@
 name: TypeScript CI
 
+# 共通テンプレート由来のワークフロー。
+# このリポジトリは C++ 専用だが、テンプレートとの整合性を保つため維持する
+# （ルートに package.json が無いため、通常時はチェックをスキップする）。
+
 on:
   push:
     branches: [ main, develop ]
