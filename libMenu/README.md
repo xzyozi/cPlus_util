@@ -116,7 +116,7 @@ int main() {
 | `menuPath`    | 選択時のメニューのパンくず                                              |
 | `choiceIndex` | 選択番号                                                                |
 | `label`       | 選択した項目の表示名                                                    |
-| `recordLog`   | `Action` 内の詳細操作や処理結果を履歴へ追記するコールバック             |
+| `recordLog`   | `Action` 内の詳細操作や処理結果を履歴へ追記するコールバック（実行中に呼ばれた順で `Action` 自身の `ok`/`error` より先に記録される。`Action` 実行中のみ有効） |
 
 ### 入力履歴
 

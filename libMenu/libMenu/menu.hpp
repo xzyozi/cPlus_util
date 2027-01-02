@@ -18,7 +18,9 @@ struct ActionContext {
     std::string menuPath;
     int choiceIndex;
     std::string label;
-    /// Action 内の詳細操作や外部処理の結果を Navigator の履歴へ記録するフック
+    /// Action 内の詳細操作や外部処理の結果を Navigator の履歴へ記録するフック。
+    /// Action の実行中に呼ばれた順に記録されるため、Action 自身の ok/error ログより先に並ぶ。
+    /// 内部で Navigator の this を参照するため、Action の実行中のみ有効（保持して後から呼ばないこと）。
     std::function<void(const std::string& raw, const std::string& status)> recordLog;
 };
 

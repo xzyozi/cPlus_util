@@ -290,7 +290,7 @@ void Navigator::run(const Menu& root) {
             }
             case MenuItemKind::Submenu:
                 if (!item.child()) {
-                    log_.record(makeLog(lastRawInput_, n, "ok", item.label()));
+                    log_.record(makeLog(lastRawInput_, n, "error", item.label()));
                     out_ << "[!] 子メニューが設定されていません。\n";
                 } else if (std::find(stack_.begin(), stack_.end(), item.child()) != stack_.end()) {
                     log_.record(makeLog(lastRawInput_, n, "error", item.label()));
