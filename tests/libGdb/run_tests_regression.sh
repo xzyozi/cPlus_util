@@ -123,6 +123,7 @@ check_rc "重複した行は 否 にして終了コード 1" "$rc" 1
 check "詳細に「ID 重複」と出る" "$(printf '%s' "$out" | grep -q 'ID 重複'; echo $?)"
 evd="$(ls -1d "${W}"/generated/evidence/*/ | tail -n 1)"
 check "先のケースの証跡 D01.log が残る（IN_CASE=ok）" "$(contains "${evd}D01.log" 'IN_CASE=ok'; echo $?)"
+check "summary.html の重複行は先の証跡を転記しない（実行せず）" "$(contains "${evd}summary.html" '（実行せず）'; echo $?)"
 tsv "${W}/cases/b.tsv" "D01${T}ok${T}NML${T}count=1"
 out="$(cd "$W" && bash run_tests.sh cases/a.tsv cases/b.tsv 2>&1)"
 check "複数のケース表をまたぐ重複も検出する" "$(printf '%s' "$out" | grep -c 'ID 重複' | grep -q '^2$'; echo $?)"

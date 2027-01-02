@@ -94,16 +94,23 @@ HTMLEOF
     [ -n "$id" ] || continue
     log="${EVIDENCE_DIR}/${id}.log"
     inputs="" ret="" value="" probes="（ログなし）"
-    if [ -f "$log" ]; then
-      inputs="$(grep -a '^IN_' "$log" | join_lines)"
-      ret="$(grep -a -m1 '^RET=' "$log" | sed 's/^RET=//' | join_lines)"
-      value="$(grep -a -m1 '^VALUE=' "$log" | sed 's/^VALUE=//' | join_lines)"
-      if grep -a -q '^\[GDB\] === probe: ' "$log"; then
-        probes="$(gdb_part "$log" | join_lines)"
-      else
-        probes="（--gdb なしの実行）"
-      fi
-    fi
+    case "$detail" in
+      *"ID 重複"*)
+        probes="（実行せず）"
+        ;;
+      *)
+        if [ -f "$log" ]; then
+          inputs="$(grep -a '^IN_' "$log" | join_lines)"
+          ret="$(grep -a -m1 '^RET=' "$log" | sed 's/^RET=//' | join_lines)"
+          value="$(grep -a -m1 '^VALUE=' "$log" | sed 's/^VALUE=//' | join_lines)"
+          if grep -a -q '^\[GDB\] === probe: ' "$log"; then
+            probes="$(gdb_part "$log" | join_lines)"
+          else
+            probes="（--gdb なしの実行）"
+          fi
+        fi
+        ;;
+    esac
     cls=""
     [ "$result" = "良" ] || cls=' class="ng"'
     printf '<tr><td>%s</td><td%s>%s</td><td>%s</td><td class="code">%s</td><td>%s</td><td>%s</td><td class="code">%s</td></tr>\n' \

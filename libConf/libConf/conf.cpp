@@ -181,9 +181,7 @@ bool ConfigManager::checkAndReload() {
   const time_t currentMtime = getFileTimestamp(LIVE_PATH);
   if (0 < currentMtime && lastLoadedTime != currentMtime) {
     std::cout << "\n[Config] Detected change. Reloading..." << std::endl;
-    loadFromFile(LIVE_PATH);
-    lastLoadedTime = currentMtime;
-    return true;
+    return loadFromFile(LIVE_PATH);
   }
   return false;
 }
